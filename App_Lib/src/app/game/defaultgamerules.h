@@ -116,7 +116,7 @@ namespace app::game {
 					if (value > 0) rowsRemove(info.player, value, info);
 					break;
 				case tetris::BoardEvent::GameOver:
-					gameOver();
+					updatePositions();
 					break;
 			}
 		}
@@ -135,27 +135,44 @@ namespace app::game {
 					info.player->updatePlayerData(info.data);
 				}
 				info.player->setGravity(calculateGravity(info.data.level));
+				updatePositions();
 			}
 
 		}
 
-		void gameOver() {
-			if (players_.size() <= 1 || !std::ranges::all_of(players_, [](const Info& info) {
-				return info.player->isGameOver();
-			})) {
+		void updatePositions() {
+			if (players_.size() <= 1) {
 				return;
 			}
 
 			for (int index = 0; index < static_cast<int>(players_.size()); ++index) {
 				auto& info = players_[index];
-				info.data.position = 1;
+				if (!info.player->isGameOver()) {
+					continue;
+				}
+
+				int guaranteedAhead = 0;
+				int possiblyAhead = 0;
 				for (int opponent = 0; opponent < static_cast<int>(players_.size()); ++opponent) {
-					if (players_[opponent].data.points > info.data.points
-						|| (players_[opponent].data.points == info.data.points && opponent < index)) {
-						++info.data.position;
+					if (opponent == index) {
+						continue;
+					}
+
+					const auto& opponentInfo = players_[opponent];
+					const bool ranksAhead = opponentInfo.data.points > info.data.points
+						|| (opponentInfo.data.points == info.data.points && opponent < index);
+					if (ranksAhead) {
+						++guaranteedAhead;
+					} else if (!opponentInfo.player->isGameOver()) {
+						++possiblyAhead;
 					}
 				}
-				info.player->updatePlayerData(info.data);
+
+				const int position = possiblyAhead == 0 ? guaranteedAhead + 1 : 0;
+				if (info.data.position != position) {
+					info.data.position = position;
+					info.player->updatePlayerData(info.data);
+				}
 			}
 		}
 

@@ -65,6 +65,8 @@ namespace app::graphic {
 					return "2ND PLACE!";
 				case 3:
 					return "3RD PLACE!";
+				case 4:
+					return "4TH PLACE!";
 				default:
 					return "GAME OVER!";
 			}

@@ -286,4 +286,84 @@ namespace app::game {
 		EXPECT_EQ(secondPlayerData.position, 1);
 	}
 
+	TEST(DefaultGameRulesTest, assignsClassicPositionBeforeAllPlayersFinishWhenGuaranteed) {
+		// Given
+		auto fourthPlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 100});
+		auto thirdPlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 200});
+		auto secondPlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 300});
+		auto firstPlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 400});
+		DefaultGameRules rules{{.resume = true}};
+		rules.createGame({fourthPlayer, thirdPlayer, secondPlayer, firstPlayer});
+
+		// When
+		fourthPlayer->updateMove(tetris::Move::GameOver);
+
+		// Then
+		const auto data = std::get<DefaultPlayerData>(fourthPlayer->getPlayerData());
+		EXPECT_EQ(data.position, 4);
+		EXPECT_FALSE(thirdPlayer->isGameOver());
+	}
+
+	TEST(DefaultGameRulesTest, leavesClassicPositionUndecidedWhileActivePlayerCanOvertake) {
+		// Given
+		auto finishedPlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 100});
+		auto activePlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 0});
+		DefaultGameRules rules{{.resume = true}};
+		rules.createGame({finishedPlayer, activePlayer});
+
+		// When
+		finishedPlayer->updateMove(tetris::Move::GameOver);
+
+		// Then
+		const auto data = std::get<DefaultPlayerData>(finishedPlayer->getPlayerData());
+		EXPECT_EQ(data.position, 0);
+	}
+
+	TEST(DefaultGameRulesTest, assignsClassicPositionWhenActivePlayerOvertakes) {
+		// Given
+		auto finishedPlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 1000});
+		auto activePlayer = createPlayerClearingRows(4);
+		DefaultGameRules rules{{.resume = true}};
+		rules.createGame({finishedPlayer, activePlayer});
+		finishedPlayer->updateMove(tetris::Move::GameOver);
+
+		// When
+		activePlayer->updateMove(tetris::Move::DownGravity);
+
+		// Then
+		const auto data = std::get<DefaultPlayerData>(finishedPlayer->getPlayerData());
+		EXPECT_EQ(data.position, 2);
+		EXPECT_FALSE(activePlayer->isGameOver());
+	}
+
+	TEST(DefaultGameRulesTest, usesPlayerOrderToResolveGuaranteedTie) {
+		// Given
+		auto activePlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 100});
+		auto finishedPlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 100});
+		DefaultGameRules rules{{.resume = true}};
+		rules.createGame({activePlayer, finishedPlayer});
+
+		// When
+		finishedPlayer->updateMove(tetris::Move::GameOver);
+
+		// Then
+		const auto data = std::get<DefaultPlayerData>(finishedPlayer->getPlayerData());
+		EXPECT_EQ(data.position, 2);
+	}
+
+	TEST(DefaultGameRulesTest, leavesTieUndecidedWhenActivePlayerRanksBehind) {
+		// Given
+		auto finishedPlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 100});
+		auto activePlayer = createPlayerClearingRows(0, 0, DefaultPlayerData{.points = 100});
+		DefaultGameRules rules{{.resume = true}};
+		rules.createGame({finishedPlayer, activePlayer});
+
+		// When
+		finishedPlayer->updateMove(tetris::Move::GameOver);
+
+		// Then
+		const auto data = std::get<DefaultPlayerData>(finishedPlayer->getPlayerData());
+		EXPECT_EQ(data.position, 0);
+	}
+
 }
