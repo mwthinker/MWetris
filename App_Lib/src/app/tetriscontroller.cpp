@@ -195,10 +195,11 @@ namespace app {
 	}
 
 	void TetrisController::pause() {
+		const bool pause = tetrisGame_.isCountingDown() || !tetrisGame_.isPaused();
 		if (network_->isInsideGameRoom()) {
-			network_->sendPause(!tetrisGame_.isPaused()); // TODO! May need to handle delays, to avoid multiple pause events.
+			network_->sendPause(pause); // TODO! May need to handle delays, to avoid multiple pause events.
 		} else {
-			tetrisGame_.setPause(!tetrisGame_.isPaused());
+			tetrisGame_.setPause(pause);
 		}
 	}
 

@@ -198,4 +198,38 @@ namespace network {
 		EXPECT_EQ(rules.max_level(), 40);
 	}
 
+	TEST_F(GameRoomTest, broadcastsUnpauseToAllClients) {
+		// Given
+		auto createGameRoom = wrapperFromClient.mutable_create_game_room();
+		createGameRoom->set_name("name");
+		gameRoom_->receiveMessage(mockServer_, ClientId{"client uuid 0"}, wrapperFromClient);
+		wrapperFromClient.Clear();
+		wrapperFromClient.mutable_join_game_room();
+		gameRoom_->receiveMessage(mockServer_, ClientId{"client uuid 1"}, wrapperFromClient);
+		wrapperFromClient.Clear();
+		gameRoom_->sendPause(mockServer_, true);
+
+		tp_s2c::Wrapper firstClientWrapper;
+		tp_s2c::Wrapper secondClientWrapper;
+		EXPECT_CALL(mockServer_, sendToClient(ClientId{"client uuid 0"}, _)).WillOnce(
+			[&](const ClientId&, const google::protobuf::MessageLite& message) {
+				firstClientWrapper = dynamic_cast<const tp_s2c::Wrapper&>(message);
+			});
+		EXPECT_CALL(mockServer_, sendToClient(ClientId{"client uuid 1"}, _)).WillOnce(
+			[&](const ClientId&, const google::protobuf::MessageLite& message) {
+				secondClientWrapper = dynamic_cast<const tp_s2c::Wrapper&>(message);
+			});
+		wrapperFromClient.mutable_game_command()->set_pause(false);
+
+		// When
+		gameRoom_->receiveMessage(mockServer_, ClientId{"client uuid 0"}, wrapperFromClient);
+
+		// Then
+		EXPECT_FALSE(gameRoom_->isPaused());
+		ASSERT_TRUE(firstClientWrapper.has_game_command());
+		EXPECT_FALSE(firstClientWrapper.game_command().pause());
+		ASSERT_TRUE(secondClientWrapper.has_game_command());
+		EXPECT_FALSE(secondClientWrapper.game_command().pause());
+	}
+
 }

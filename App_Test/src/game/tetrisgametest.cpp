@@ -89,6 +89,52 @@ namespace app::game {
 		EXPECT_FALSE(game.isPaused());
 	}
 
+	TEST(TetrisGameTest, pauseCancelsCountdown) {
+		// Given
+		TetrisGame game;
+		std::vector<GamePause> events;
+		mw::signals::ScopedConnection connection = game.gamePauseEvent.connect([&](const GamePause& event) {
+			events.push_back(event);
+		});
+		game.createGame({createRemotePlayer()});
+
+		// When
+		game.setPause(true);
+		game.update(CountDownSeconds);
+
+		// Then
+		ASSERT_EQ(events.size(), 2);
+		EXPECT_EQ(events[1].action, GamePauseAction::Paused);
+		EXPECT_TRUE(game.isPaused());
+		EXPECT_FALSE(game.isCountingDown());
+	}
+
+	TEST(TetrisGameTest, unpauseStartsNewCountdownAfterCountdownWasCancelled) {
+		// Given
+		TetrisGame game;
+		std::vector<GamePause> events;
+		mw::signals::ScopedConnection connection = game.gamePauseEvent.connect([&](const GamePause& event) {
+			events.push_back(event);
+		});
+		game.createGame({createRemotePlayer()});
+		game.setPause(true);
+
+		// When
+		game.setPause(false);
+		game.update(1.0);
+		game.update(1.0);
+		game.update(1.0);
+
+		// Then
+		ASSERT_EQ(events.size(), 6);
+		EXPECT_EQ(events[2].countDown, 3);
+		EXPECT_EQ(events[3].countDown, 2);
+		EXPECT_EQ(events[4].countDown, 1);
+		EXPECT_EQ(events[5].action, GamePauseAction::CountdownFinished);
+		EXPECT_FALSE(game.isPaused());
+		EXPECT_FALSE(game.isCountingDown());
+	}
+
 	TEST(TetrisGameTest, stopClearsPlayersAndCancelsCountdown) {
 		// Given
 		TetrisGame game;

@@ -59,6 +59,10 @@ namespace app::game {
 		return paused_;
 	}
 
+	bool TetrisGame::isCountingDown() const {
+		return timeHandler_.hasKey(pauseKey_);
+	}
+
 	bool TetrisGame::isGameOver() const {
 		return !players_.empty() && std::ranges::all_of(players_, [](const PlayerPtr& player) {
 			return player->isGameOver();
@@ -66,6 +70,11 @@ namespace app::game {
 	}
 
 	void TetrisGame::setPause(bool pauseGame) {
+		if (pauseGame && isCountingDown()) {
+			pause();
+			return;
+		}
+
 		if (paused_ == pauseGame) {
 			// No change, do nothing.
 			return;
@@ -73,7 +82,7 @@ namespace app::game {
 
 		if (pauseGame) {
 			pause();
-		} else if (!timeHandler_.hasKey(pauseKey_)) {
+		} else if (!isCountingDown()) {
 			// Unpause the game only if unpausing is not already scheduled.
 			unPause();
 		}
