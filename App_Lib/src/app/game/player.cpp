@@ -216,8 +216,12 @@ namespace app::game {
 			enqueue(InputAction::Left, previous.left, current.left);
 			enqueue(InputAction::Right, previous.right, current.right);
 			enqueue(InputAction::SoftDrop, previous.down, current.down);
-			enqueue(InputAction::Rotate, previous.rotate, current.rotate);
 			enqueue(InputAction::HardDrop, previous.downGround, current.downGround);
+			if (current.rotate) {
+				// Rotation has no held-input repeat. Queue one command per update
+				// until Computer observes that the target rotation was reached.
+				(void)tetrisBoardController_.enqueue(InputCommand{InputAction::Rotate, 0});
+			}
 		}
 
 		TetrisBoardController tetrisBoardController_;

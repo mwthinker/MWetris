@@ -185,6 +185,10 @@
 		{
 			"name": "Defensive",
 			"valueFunction": "-0.2*cumulativeWells - 0.8*holeDepth - 1.1*holes - 0.4*landingHeight"
+		},
+		{
+			"name": "Dellacherie",
+			"valueFunction": "-4.500158825*landingHeight + 3.41812681*erodedPieces - 3.217888286*rowTransitions - 9.348695305*columnTransitions - 7.899265427*holes - 3.385597224*cumulativeWells"
 		}
 	]
 }

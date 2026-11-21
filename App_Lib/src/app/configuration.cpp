@@ -48,11 +48,29 @@ namespace sdl {
 
 }
 
+namespace {
+
+	void replaceAll(std::string& value, std::string_view from, std::string_view to) {
+		std::size_t position = 0;
+		while ((position = value.find(from, position)) != std::string::npos) {
+			value.replace(position, from.size(), to);
+			position += to.size();
+		}
+	}
+
+	std::string migrateAiValueFunction(std::string valueFunction) {
+		replaceAll(valueFunction, "rowHoles", "rowTransitions");
+		replaceAll(valueFunction, "columnHoles", "columnTransitions");
+		return valueFunction;
+	}
+
+}
+
 namespace app {
 
 	void from_json(const json& j, Configuration::Ai& ai) {
 		auto name = j.at("name").get<std::string>();
-		auto valueFunction = j.at("valueFunction").get<std::string>();
+		auto valueFunction = migrateAiValueFunction(j.at("valueFunction").get<std::string>());
 
 		ai = Configuration::Ai{
 			.name = name,
@@ -143,6 +161,14 @@ namespace app {
 			stream = std::ifstream(APPLICATION_JSON);
 		}
 		stream >> impl_->jsonObject;
+		if (auto ais = impl_->jsonObject.find("ais"); ais != impl_->jsonObject.end() && ais->is_array()) {
+			for (auto& definition : *ais) {
+				if (auto valueFunction = definition.find("valueFunction");
+					valueFunction != definition.end() && valueFunction->is_string()) {
+					*valueFunction = migrateAiValueFunction(valueFunction->get<std::string>());
+				}
+			}
+		}
 	}
 
 	std::filesystem::path Configuration::getSaveDirectory() const {

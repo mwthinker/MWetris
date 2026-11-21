@@ -8,6 +8,7 @@
 
 #include <fmt/core.h>
 
+#include <array>
 #include <fstream>
 #include <sstream>
 #include <thread>
@@ -41,7 +42,16 @@ BlockType readBlockType(std::ifstream& infile) {
 		}
 	}
 	if (data >= 0 && data <= 6) {
-		return static_cast<BlockType>(data);
+		constexpr std::array blockTypes{
+			BlockType::I,
+			BlockType::J,
+			BlockType::L,
+			BlockType::O,
+			BlockType::S,
+			BlockType::T,
+			BlockType::Z,
+		};
+		return blockTypes[data];
 	}
 	// In order for the ai to fail.
 	return badRandomBlockType();

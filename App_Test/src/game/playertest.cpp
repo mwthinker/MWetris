@@ -135,6 +135,67 @@ namespace app::game {
 		EXPECT_GT(softDrops, 0);
 	}
 
+	TEST(PlayerTest, aiExecutesEveryRotationNeededForTargetPlacement) {
+		// Given
+		tetris::Ai ai{
+			"-4.500158825*landingHeight + 3.41812681*erodedPieces"
+			" - 3.217888286*rowTransitions - 9.348695305*columnTransitions"
+			" - 7.899265427*holes - 3.385597224*cumulativeWells"};
+		constexpr tetris::BlockType blockTypes[]{
+			tetris::BlockType::I,
+			tetris::BlockType::J,
+			tetris::BlockType::L,
+			tetris::BlockType::O,
+			tetris::BlockType::S,
+			tetris::BlockType::T,
+			tetris::BlockType::Z,
+		};
+		std::optional<tetris::BlockType> currentType;
+		std::optional<tetris::BlockType> nextType;
+		int expectedRotations = 0;
+		for (const auto current : blockTypes) {
+			for (const auto next : blockTypes) {
+				const tetris::Block block{current, TetrisWidth / 2 - 1, 0};
+				tetris::TetrisBoard board{{}, TetrisWidth, TetrisHeight, block, next};
+				board.update(tetris::Move::DownGravity);
+				const auto state = ai.calculateBestState(board, 1);
+				if (state.rotationLeft >= 2 && state.rotationLeft <= 3) {
+					currentType = current;
+					nextType = next;
+					expectedRotations = state.rotationLeft;
+					break;
+				}
+			}
+			if (currentType) {
+				break;
+			}
+		}
+		ASSERT_TRUE(currentType);
+		ASSERT_TRUE(nextType);
+
+		const tetris::Block current{*currentType, TetrisWidth / 2 - 1, 0};
+		auto player = createAiPlayer(
+			ai,
+			DefaultPlayerData{},
+			tetris::TetrisBoard{{}, TetrisWidth, TetrisHeight, current, *nextType});
+		int rotations = 0;
+		mw::signals::ScopedConnection connection = player->playerBoardUpdate.connect([&](const PlayerBoardEvent& event) {
+			if (const auto* move = std::get_if<UpdateMove>(&event); move && move->move == tetris::Move::RotateLeft) {
+				++rotations;
+			}
+		});
+
+		// When
+		player->update(1.0);
+		player->update(0.5);
+		for (int update = 0; update < expectedRotations + 1; ++update) {
+			player->update(0.0);
+		}
+
+		// Then
+		EXPECT_EQ(expectedRotations, rotations);
+	}
+
 	TEST(PlayerTest, sharedProfileEditsUpdateTimingForEveryHuman) {
 		auto profiles = std::make_shared<ControlProfiles>();
 		DeviceManager devices;

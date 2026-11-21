@@ -39,8 +39,8 @@ namespace tetris {
 	struct AiParameters {
 		bool landingHeight;
 		bool erodedPieces;
-		bool rowHoles;
-		bool columnHoles;
+		bool rowTransitions;
+		bool columnTransitions;
 		bool holes;
 		bool cumulativeWells;
 		bool holeDepth;

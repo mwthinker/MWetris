@@ -71,6 +71,15 @@ namespace tetris {
 			return "-0.2*cumulativeWells - 1*holeDepth - 1*holes - 1*landingHeight";
 		}
 
+		bool isAtLeastOneFilledSquareAbowe(int x, int y, const TetrisBoard& board, size_t highestRow) {
+			for (++y; y <= highestRow; ++y) {
+				if (board.getBlockType(x, y) != BlockType::Empty) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 	}
 
 	RowRoughness calculateRowRoughness(const TetrisBoard& board, int highestUsedRow) {
@@ -160,7 +169,7 @@ namespace tetris {
 			bool lastFilled = true; // Left wall counts as filled.
 			for (int x = 0; x < w; ++x) {
 				bool filled = board.getBlockType(x, y) != BlockType::Empty;
-				if (lastFilled != filled && filled) {
+				if (lastFilled != filled) {
 					++holes;
 				}
 				lastFilled = filled;
@@ -183,7 +192,7 @@ namespace tetris {
 			bool lastFilled = true; // Upper limit counts as filled.
 			for (int y = 0; y <= highestRow; ++y) {
 				bool filled = board.getBlockType(x, y) != BlockType::Empty;
-				if (lastFilled != filled && filled) {
+				if (lastFilled != filled) {
 					++holes;
 				}
 				lastFilled = filled;
@@ -266,19 +275,6 @@ namespace tetris {
 			}
 		}
 		return filled;
-	}
-
-	namespace {
-
-		bool isAtLeastOneFilledSquareAbowe(int x, int y, const TetrisBoard& board, size_t highestRow) {
-			for (++y; y <= highestRow; ++y) {
-				if (board.getBlockType(x, y) != BlockType::Empty) {
-					return true;
-				}
-			}
-			return false;
-		}
-
 	}
 
 	// Calculate the number of rows containing at least one hole.
@@ -391,12 +387,12 @@ namespace tetris {
 		if (parameters_.erodedPieces) {
 			calculator_.updateVariable("erodedPieces", (float) calculateErodedPieces(board));
 		}
-		board.update(Move::DownGround);
-		if (parameters_.rowHoles) {
-			calculator_.updateVariable("rowHoles", (float) calculateRowTransitions(board));
+		board.update(Move::DownGravity);
+		if (parameters_.rowTransitions) {
+			calculator_.updateVariable("rowTransitions", (float) calculateRowTransitions(board));
 		}
-		if (parameters_.columnHoles) {
-			calculator_.updateVariable("columnHoles", (float) calculateColumnTransitions(board));
+		if (parameters_.columnTransitions) {
+			calculator_.updateVariable("columnTransitions", (float) calculateColumnTransitions(board));
 		}
 		if (parameters_.holes) {
 			calculator_.updateVariable("holes", (float) calculateNumberOfHoles(board));
@@ -413,8 +409,8 @@ namespace tetris {
 	void Ai::initCalculator(bool allowException) {
 		calculator_.addVariable("landingHeight", 0);
 		calculator_.addVariable("erodedPieces", 0);
-		calculator_.addVariable("rowHoles", 0);
-		calculator_.addVariable("columnHoles", 0);
+		calculator_.addVariable("rowTransitions", 0);
+		calculator_.addVariable("columnTransitions", 0);
 		calculator_.addVariable("holes", 0);
 		calculator_.addVariable("cumulativeWells", 0);
 		calculator_.addVariable("holeDepth", 0);
@@ -437,8 +433,8 @@ namespace tetris {
 	void Ai::initAiParameters(const calc::Calculator& calculator, const calc::Cache& cache) {
 		parameters_.landingHeight = calculator_.hasVariable("landingHeight", cache_);
 		parameters_.erodedPieces = calculator_.hasVariable("erodedPieces", cache_);
-		parameters_.rowHoles = calculator_.hasVariable("rowHoles", cache_);
-		parameters_.columnHoles = calculator_.hasVariable("columnHoles", cache_);
+		parameters_.rowTransitions = calculator_.hasVariable("rowTransitions", cache_);
+		parameters_.columnTransitions = calculator_.hasVariable("columnTransitions", cache_);
 		parameters_.holes = calculator_.hasVariable("holes", cache_);
 		parameters_.cumulativeWells = calculator_.hasVariable("cumulativeWells", cache_);
 		parameters_.holeDepth = calculator_.hasVariable("holeDepth", cache_);

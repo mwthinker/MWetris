@@ -1,6 +1,6 @@
 project(TetrisEngine_Test
 	DESCRIPTION
-		"Test the project TetrisEngine using Catch2"
+		"Test the project TetrisEngine using GoogleTest"
 	LANGUAGES
 		CXX
 )

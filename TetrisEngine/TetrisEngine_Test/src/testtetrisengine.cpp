@@ -213,100 +213,11 @@ TEST_F(TetrisTest, boardIsGameOver) {
 	EXPECT_EQ(newBlockType, board.getNextBlockType());
 }
 
-/*
-TEST_CASE("Test tetrisboard", "[tetrisboard]") {
-	INFO("Default tetrisboard");
+namespace {
 
-	const BlockType firstNextBlockType = BlockType::L;
-	const BlockType firstCurrentBlockType = BlockType::S;
-	TetrisBoard board{TetrisWidth, TetrisHeight, firstCurrentBlockType, firstNextBlockType};
-
-	int size = sizeof(TetrisBoard);
-
-	SECTION("should not be game over") {
-		REQUIRE(!board.isGameOver());
-	}
-
-	SECTION("testing the size of the board") {
-		REQUIRE(board.getColumns() == TetrisWidth);
-		REQUIRE(board.getRows() == TetrisHeight);
-	}
-
-	SECTION("update the next block") {
-		REQUIRE(board.getNextBlockType() == firstNextBlockType);
-		REQUIRE(board.getBlockType() == firstCurrentBlockType);
-
-		const BlockType newBlockType = BlockType::I;
-		REQUIRE(newBlockType != board.getNextBlockType());
-		board.setNextBlock(newBlockType);
-		REQUIRE(newBlockType == board.getNextBlockType());
-	}
-
-	SECTION("update the current block") {
-		REQUIRE(board.getNextBlockType() == firstNextBlockType);
-		REQUIRE(board.getBlockType() == firstCurrentBlockType);
-		REQUIRE(firstNextBlockType != firstCurrentBlockType);
-
-		SECTION("current block becomes the nextblock") {
-			Block startBlock = board.getBlock();
-			REQUIRE(blockEqual(startBlock, board.getBlock()));
-			board.update(Move::DownGround);
-			REQUIRE(!blockEqual(startBlock, board.getBlock()));
-			board.update(Move::DownGravity);
-			REQUIRE(board.getBlockType() == firstNextBlockType);
-		}
-	}
-
-
-	SECTION("restart the board") {
-		const int NEW_WIDTH = 15;
-		const int NEW_HEIGHT = 30;
-		const BlockType NEW_CURRENT = BlockType::I;
-		const BlockType NEW_NEXT = BlockType::Z;
-		TetrisBoard restartBoard{NEW_WIDTH, NEW_HEIGHT, NEW_CURRENT, NEW_NEXT};
-
-		// Different size compare to board.
-		REQUIRE(board.getBlockType() != restartBoard.getBlockType());
-		REQUIRE(board.getNextBlockType() != restartBoard.getNextBlockType());
-		REQUIRE(board.getColumns() != restartBoard.getColumns());
-		REQUIRE(board.getRows() != restartBoard.getRows());
-
-		SECTION("restart blocktypes") {
-			// Restart.
-			board.restart(NEW_CURRENT, NEW_NEXT);
-			// New types.
-			REQUIRE(board.getBlockType() == NEW_CURRENT);
-			REQUIRE(board.getNextBlockType() == NEW_NEXT);
-			// Same size.
-			REQUIRE(board.getColumns() == TetrisWidth);
-			REQUIRE(board.getRows() == TetrisHeight);
-		}
-		
-		SECTION("restart and resize") {
-			// Restart.
-			board.update(Move::Left);
-			board.update(Move::DownGround);
-			board.restart(NEW_WIDTH, NEW_HEIGHT, NEW_CURRENT, NEW_NEXT);
-			// New types.
-			REQUIRE(board.getBlockType() == restartBoard.getBlockType());
-			REQUIRE(board.getNextBlockType() == restartBoard.getNextBlockType());
-			// Same block.
-			REQUIRE(blockEqual(board.getBlock(), restartBoard.getBlock()));
-			// New size.
-			REQUIRE(board.getColumns() == restartBoard.getColumns());
-			REQUIRE(board.getRows() == restartBoard.getRows());
-		}
-	}
-}
-
-TEST_CASE("Test ai", "[ai]") {
-	INFO("Default tetrisboard");
-	
-	const BlockType NEW_NEXT = BlockType::Z;
-
-	Block current{BlockType::I, 4, 20};
-	
-	int intBoard[] = {
+	TetrisBoard createAiTestBoard() {
+		const Block current{BlockType::I, 4, 20};
+		const int intBoard[] = {
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
 		0, 0, 0, 0, 0, 0, 0, 1, 0, 1,
@@ -323,65 +234,73 @@ TEST_CASE("Test ai", "[ai]") {
 		1, 1, 1, 1, 0, 1, 1, 1, 0, 0,
 		1, 0, 1, 1, 0, 1, 1, 1, 1, 1,
 		0, 1, 1, 1, 1, 1, 1, 0, 0, 0};
-	std::vector<BlockType> boardBlockTypes;
+		std::vector<BlockType> boardBlockTypes;
 
-	// Take the lowest row first, and so forth.
-	for (int y = 0; y < 16; ++y) {
-		for (int x = 0; x < 10; ++x) {
-			int index = x + (15 - y) * 10;
-			if (intBoard[index] == 0) {
-				boardBlockTypes.push_back(BlockType::Empty);
-			} else {
-				boardBlockTypes.push_back(BlockType::I);
+		// Take the lowest row first, and so forth.
+		for (int y = 0; y < 16; ++y) {
+			for (int x = 0; x < 10; ++x) {
+				const int index = x + (15 - y) * 10;
+				boardBlockTypes.push_back(intBoard[index] == 0 ? BlockType::Empty : BlockType::I);
 			}
 		}
+
+		TetrisBoard board{boardBlockTypes, TetrisWidth, TetrisHeight, current, BlockType::Z};
+		board.update(Move::DownGround);
+		return board;
 	}
 
-	TetrisBoard tetrisBoard{boardBlockTypes, TetrisWidth, TetrisHeight, current, NEW_NEXT};
-	tetrisBoard.update(Move::DownGround);
-
-	SECTION("Calcualte highest used row") {
-		REQUIRE(calculateHighestUsedRow(tetrisBoard) == 15);
-		tetrisBoard.update(Move::DownGravity); // Two rows removed.
-		REQUIRE(calculateHighestUsedRow(tetrisBoard) == 13);
-	}
-
-	SECTION("Calculate Landing height, f1") {
-		REQUIRE(calculateLandingHeight(tetrisBoard.getBlock()) == 8);
-	}
-
-	SECTION("Calculate eroded pieces, f2") {
-		REQUIRE(calculateErodedPieces(tetrisBoard) == 2 * 2);
-	}	
-
-	SECTION("Calculate row holes, f3") {
-		tetrisBoard.update(Move::DownGravity);
-		REQUIRE(calculateRowTransitions(tetrisBoard) == 29);
-	}
-	
-	SECTION("Calculate column holes, f4") {
-		tetrisBoard.update(Move::DownGravity);
-		REQUIRE(calculateColumnTransitions(tetrisBoard) == 27);
-	}
-
-	SECTION("Calculate number of holes, f5") {
-		tetrisBoard.update(Move::DownGravity);
-		REQUIRE(calculateNumberOfHoles(tetrisBoard) == 17);
-	}
-
-	SECTION("Calculate sum of cumulative wells, f6") {
-		tetrisBoard.update(Move::DownGravity);
-		REQUIRE(calculateCumulativeWells(tetrisBoard) == 8);
-	}
-
-	SECTION("Calculate sum of hole depths, f7") {
-		tetrisBoard.update(Move::DownGravity);
-		REQUIRE(calculateHoleDepth(tetrisBoard) == 62);
-	}
-
-	SECTION("Calculate the number of rows containing at least one hole, f8") {
-		tetrisBoard.update(Move::DownGravity);
-		REQUIRE(calculateRowHoles(tetrisBoard) == 9);
-	}
 }
-*/
+
+TEST_F(TetrisTest, gravityLocksHardDroppedBlock) {
+	TetrisBoard board{TetrisWidth, TetrisHeight, BlockType::O, BlockType::Z};
+	const Block startBlock = board.getBlock();
+
+	board.update(Move::DownGround);
+	EXPECT_FALSE(blockEqual(startBlock, board.getBlock()));
+	board.update(Move::DownGravity);
+
+	EXPECT_EQ(BlockType::Z, board.getCurrentBlockType());
+}
+
+TEST_F(TetrisTest, aiEvaluationLocksCandidateBeforeScoringBoard) {
+	TetrisBoard board{TetrisWidth, TetrisHeight, BlockType::O, BlockType::Z};
+	Ai ai{"-1*holes", true};
+
+	ai.moveBlockToGroundCalculateValue({}, board);
+
+	int occupiedSquares = 0;
+	for (const auto square : board.getBoardVector()) {
+		if (square != BlockType::Empty) {
+			++occupiedSquares;
+		}
+	}
+	EXPECT_EQ(4, occupiedSquares);
+	EXPECT_EQ(BlockType::Z, board.getCurrentBlockType());
+}
+
+TEST_F(TetrisTest, aiCalculatesBoardFeatures) {
+	auto board = createAiTestBoard();
+
+	EXPECT_EQ(15, calculateHighestUsedRow(board));
+	EXPECT_EQ(8, calculateLandingHeight(board.getBlock()));
+	EXPECT_EQ(4, calculateErodedPieces(board));
+
+	board.update(Move::DownGravity);
+	EXPECT_EQ(13, calculateHighestUsedRow(board));
+	EXPECT_EQ(58, calculateRowTransitions(board));
+	EXPECT_EQ(54, calculateColumnTransitions(board));
+	EXPECT_EQ(17, calculateNumberOfHoles(board));
+	EXPECT_EQ(8, calculateCumulativeWells(board));
+	EXPECT_EQ(62, calculateHoleDepth(board));
+	EXPECT_EQ(9, calculateRowHoles(board));
+}
+
+TEST_F(TetrisTest, transitionsCountBothSidesOfEmptyRegions) {
+	std::vector<BlockType> squares(5 * 5, BlockType::I);
+	squares[2 + 2 * 5] = BlockType::Empty;
+	const Block current{BlockType::I, 2, 10};
+	const TetrisBoard board{squares, 5, 5, current, BlockType::I};
+
+	EXPECT_EQ(2, calculateRowTransitions(board));
+	EXPECT_EQ(12, calculateColumnTransitions(board));
+}
