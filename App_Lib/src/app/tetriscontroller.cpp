@@ -181,6 +181,10 @@ namespace app {
 	}
 
 	void TetrisController::startLocalGame(const game::GameRulesConfig& gameRulesConfig, const std::vector<game::PlayerPtr>& players) {
+		if (std::holds_alternative<game::SurvivalGameRules::Config>(gameRulesConfig) && players.size() < 2) {
+			spdlog::warn("[TetrisController] Survival requires at least two players.");
+			return;
+		}
 		if (network_->isInsideGameRoom()) {
 			spdlog::debug("[TetrisController] Leaving game room before starting local game.");
 			network_->leaveGameRoom();

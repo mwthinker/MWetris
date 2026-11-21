@@ -244,6 +244,14 @@ namespace network {
 	}
 
 	void GameRoom::handleStartGame(Server& server, const ClientId& clientId, const tp_c2s::StartGame& startGame) {
+		const auto playerCount = std::ranges::count_if(playerSlots_, [](const Slot& slot) {
+			return slot.type == SlotType::Remote;
+		});
+		if (startGame.game_rules().has_survival_game_rules() && playerCount < 2) {
+			spdlog::warn("[GameRoom] Survival requires at least two players.");
+			return;
+		}
+
 		constexpr int MaxLevel{40};
 		constexpr int LinesPerLevel{10};
 		auto createGame = wrapperToClient_.mutable_create_game();

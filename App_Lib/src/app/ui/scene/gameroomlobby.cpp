@@ -236,10 +236,14 @@ namespace app::ui::scene {
 		ImGui::Separator();
 		const int playerCount = playersInSlots(playerSlots_);
 		const bool waitingForRoom = networkLobby && gameRoomId_.empty();
-		const bool canStart = playerCount > 0 && !waitingForRoom;
+		const bool survivalGame = std::holds_alternative<game::SurvivalGameRules::Config>(gameRulesConfig_);
+		const int minimumPlayers = survivalGame ? 2 : 1;
+		const bool canStart = playerCount >= minimumPlayers && !waitingForRoom;
 		if (waitingForRoom) {
 			ImGui::SecondaryText("Waiting for the online room...");
-		} else if (playerCount == 0) {
+		} else if (survivalGame && playerCount < minimumPlayers) {
+			ImGui::SecondaryText("Survival requires at least two players.");
+		} else if (playerCount < minimumPlayers) {
 			ImGui::SecondaryText("Add at least one player to start.");
 		} else {
 			ImGui::Text("%d player%s ready", playerCount, playerCount == 1 ? "" : "s");
