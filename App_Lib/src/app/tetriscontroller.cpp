@@ -359,8 +359,8 @@ namespace app {
 
 		const auto& player = *players.front();
 
-		if (player.isLocal()) {
-			return true;
+		if (!player.isHuman()) {
+			return false;
 		}
 
 		if (player.getRows() != game::TetrisHeight) {
@@ -375,7 +375,7 @@ namespace app {
 			return false;
 		}
 
-		return player.isHuman();
+		return true;
 	}
 
 	game::PlayerPtr TetrisController::getDefaultPlayer() const {
