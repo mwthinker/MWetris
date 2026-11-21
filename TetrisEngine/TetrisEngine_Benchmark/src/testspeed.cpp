@@ -155,7 +155,7 @@ BENCHMARK_F(MyFixture, newAiFunctions)(benchmark::State& state) {
 	board.update(Move::DownGround);
 
 	for (auto _ : state) {
-		calculateLandingHeight(board.getBlock());
+		calculateBlockMeanHeight(board.getBlock());
 		calculateErodedPieces(board);
 		board.update(Move::DownGround);
 		calculateRowTransitions(board);
@@ -164,14 +164,6 @@ BENCHMARK_F(MyFixture, newAiFunctions)(benchmark::State& state) {
 		calculateCumulativeWells(board);
 		calculateHoleDepth(board);
 		calculateRowHoles(board);
-	}
-}
-
-BENCHMARK_F(MyFixture, calculateLandingHeight)(benchmark::State& state) {
-	auto board = createTetrisBoard();
-
-	for (auto _ : state) {
-		calculateLandingHeight(board.getBlock());
 	}
 }
 

@@ -27,7 +27,6 @@ namespace tetris {
 	float calculateBlockMeanHeight(const Block& block);
 	int calculateBlockEdges(const TetrisBoard& board, const Block& block);
 
-	int calculateLandingHeight(const Block& block);
 	int calculateErodedPieces(const TetrisBoard& board);
 	int calculateRowTransitions(const TetrisBoard& board);
 	int calculateColumnTransitions(const TetrisBoard& board);

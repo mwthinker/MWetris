@@ -58,15 +58,6 @@ namespace tetris {
 			return states;
 		}
 
-		inline int factorial(int number) {
-			int result = number;
-			while (number > 1) {
-				number -= 1;
-				result *= number;
-			}
-			return result;
-		}
-
 		constexpr const char* getDefaultValueFunction() {
 			return "-0.2*cumulativeWells - 1*holeDepth - 1*holes - 1*landingHeight";
 		}
@@ -126,9 +117,13 @@ namespace tetris {
 		return roughness;
 	}
 
-	// Calculation is performed before the block is part of the board.
-	int calculateLandingHeight(const Block& block) { // f1
-		return block.getLowestRow();
+	// Dellacherie landing height (f1), calculated before the block is locked.
+	float calculateBlockMeanHeight(const Block& block) {
+		int blockMeanHeight = 0;
+		for (const auto& sq : block) {
+			blockMeanHeight += sq.row;
+		}
+		return (float)blockMeanHeight / block.getSize();
 	}
 
 	// Calculate the cleared lines times the current blocks square contribution to the cleared lines. 
@@ -162,10 +157,9 @@ namespace tetris {
 	int calculateRowTransitions(const TetrisBoard& board) { // f3
 		const int w = board.getColumns();
 		const int h = board.getRows();
-		const auto highestRow = calculateHighestUsedRow(board);
 
 		int holes = 0;
-		for (int y = 0; y <= highestRow; ++y) {
+		for (int y = 0; y < h; ++y) {
 			bool lastFilled = true; // Left wall counts as filled.
 			for (int x = 0; x < w; ++x) {
 				bool filled = board.getBlockType(x, y) != BlockType::Empty;
@@ -213,16 +207,14 @@ namespace tetris {
 		int holes = 0;
 		for (int x = 0; x < w; ++x) {
 			bool foundFirstFilled = false; // Is always empty at the top. No hole.
-			bool lastEmpty = false;
 			for (int y = highestRow; y >= 0; --y) {
 				bool empty = board.getBlockType(x, y) == BlockType::Empty;
 				if (!empty) {
 					foundFirstFilled = true;
 				}
-				if (empty && foundFirstFilled && !lastEmpty) {
+				if (empty && foundFirstFilled) {
 					++holes;
 				}
-				lastEmpty = empty;
 			}
 		}
 		return holes;
@@ -232,12 +224,11 @@ namespace tetris {
 	int calculateCumulativeWells(const TetrisBoard& board) { // f6
 		auto w = board.getColumns();
 		auto h = board.getRows();
-		const auto highestRow = calculateHighestUsedRow(board);
 
 		int cumulativeWells = 0;
 		for (int x = 0; x < w; ++x) {
 			int cumulative = 0;
-			for (int y = highestRow; y >= 0; --y) {
+			for (int y = h - 1; y >= 0; --y) {
 				bool empty = board.getBlockType(x, y) == BlockType::Empty;
 				bool neighborsFilled = board.getBlockType(x - 1, y) != BlockType::Empty && board.getBlockType(x + 1, y) != BlockType::Empty;
 				if (!empty) {
@@ -245,12 +236,12 @@ namespace tetris {
 				}
 				if (neighborsFilled) {
 					++cumulative;
-				}
-				if (!neighborsFilled && cumulative > 0) {
-					break;
+				} else {
+					cumulativeWells += cumulative * (cumulative + 1) / 2;
+					cumulative = 0;
 				}
 			}
-			cumulativeWells += factorial(cumulative);
+			cumulativeWells += cumulative * (cumulative + 1) / 2;
 		}
 		return cumulativeWells;
 	}
@@ -301,16 +292,11 @@ namespace tetris {
 		auto it = std::find_if(v.rbegin(), v.rend(), [](BlockType blockType) {
 			return BlockType::Empty != blockType;
 		});
-		auto index = it - v.rbegin();
-		return static_cast<int>((v.size() - index - 1) / board.getColumns());
-	}
-
-	float calculateBlockMeanHeight(const Block& block) {
-		int blockMeanHeight = 0;
-		for (const auto& sq : block) {
-			blockMeanHeight += sq.row;
+		if (it == v.rend()) {
+			return -1;
 		}
-		return (float) blockMeanHeight / block.getSize();
+		const auto index = std::distance(v.begin(), std::prev(it.base()));
+		return static_cast<int>(index / board.getColumns());
 	}
 
 	int calculateBlockEdges(const TetrisBoard& board, const Block& block) {
@@ -382,7 +368,7 @@ namespace tetris {
 	float Ai::moveBlockToGroundCalculateValue(const State& state, TetrisBoard& board) {
 		moveBlockToBeforeImpact(state, board);
 		if (parameters_.landingHeight) {
-			calculator_.updateVariable("landingHeight", (float) calculateLandingHeight(board.getBlock()));
+			calculator_.updateVariable("landingHeight", calculateBlockMeanHeight(board.getBlock()));
 		}
 		if (parameters_.erodedPieces) {
 			calculator_.updateVariable("erodedPieces", (float) calculateErodedPieces(board));
