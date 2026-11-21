@@ -203,6 +203,12 @@ namespace app {
 		}
 	}
 
+	void TetrisController::pauseOnFocusLost() {
+		if (!network_->isInsideGameRoom()) {
+			tetrisGame_.setPause(true);
+		}
+	}
+
 	void TetrisController::restartGame() {
 		if (network_->isInsideGameRoom()) {
 			network_->sendRestart();

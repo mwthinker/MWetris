@@ -80,6 +80,9 @@ namespace app {
 		// Pause/Unpause the game depending on the current state of the game.
 		void pause();
 
+		// Pause a local game without toggling; online games are unaffected.
+		void pauseOnFocusLost();
+
 		// Restart the active game.
 		void restartGame();
 

@@ -281,9 +281,7 @@ namespace app::ui {
 	}
 
 	void TetrisWindow::pauseOnFocusLost() {
-		if (!tetrisController_->isPaused()) {
-			tetrisController_->pause();
-		}
+		tetrisController_->pauseOnFocusLost();
 	}
 
 	void TetrisWindow::onTetrisEvent(const game::GamePause& gamePause) {
