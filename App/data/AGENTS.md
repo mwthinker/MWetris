@@ -3,7 +3,7 @@
 ## Config Files
 - `App/CMakeLists.txt` copies `tetris.json` into the app build directory as the default runtime config.
 - Keep `tetris.json` valid against `tetris.schema.json`; schema has `additionalProperties: false` at the root.
-- AI choices `ai1`..`ai4` name active AIs; custom AI formulas live under `ais[].valueFunction`.
+- AI choices `ai1`..`ai4` name active AIs; custom AI feature weights live under `ais[].weights`.
 
 ## Runtime Selection
 - `USE_APPLICATION_JSON` is a runtime file, not a CMake flag. Its value `1` means load/save `tetris.json` next to the executable.

@@ -33,7 +33,6 @@ target_include_directories(TetrisEngine_Lib
 		srcLib
 )
 
-find_package(Calculator CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
 
 if (CODE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -44,11 +43,6 @@ endif ()
 target_compile_definitions(TetrisEngine_Lib
 	PUBLIC
 		NOMINMAX
-)
-
-target_link_libraries(TetrisEngine_Lib
-	PUBLIC
-		Calculator::Calculator
 )
 
 set_target_properties(TetrisEngine_Lib

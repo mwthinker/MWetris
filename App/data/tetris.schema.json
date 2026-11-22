@@ -31,9 +31,9 @@
 				"type": "object",
 				"properties": {
 					"name": { "type": "string", "minLength": 1 },
-					"valueFunction": { "type": "string", "minLength": 1 }
+					"weights": { "$ref": "#/definitions/AiWeights" }
 				},
-				"required": ["name", "valueFunction"],
+				"required": ["name", "weights"],
 				"additionalProperties": false
 			}
 		}
@@ -42,6 +42,24 @@
 	"additionalProperties": false,
 	
 	"definitions": {
+		"AiWeights": {
+			"type": "object",
+			"properties": {
+				"landingHeight": { "type": "number" },
+				"erodedPieces": { "type": "number" },
+				"rowTransitions": { "type": "number" },
+				"columnTransitions": { "type": "number" },
+				"holes": { "type": "number" },
+				"cumulativeWells": { "type": "number" },
+				"holeDepth": { "type": "number" }
+			},
+			"required": [
+				"landingHeight", "erodedPieces", "rowTransitions", "columnTransitions",
+				"holes", "cumulativeWells", "holeDepth"
+			],
+			"additionalProperties": false
+		},
+
 		"BlockType":{
 			"type": "string",
 			"pattern": "^[IJLSZTO]$"

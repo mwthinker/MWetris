@@ -24,7 +24,7 @@ Store the path to vcpkg in the enviromental variable VCPKG_ROOT.
 ## Simulate ai
 You can customize tetris.json, and change the ai used by the game.
 
-To try out different ai value functions change the ai in the json file and start the game to see the result. Or try the TetrisEngine project, optional in the cmake file.
+To try different AI weights, change an AI in the JSON file and start the game. Or use the optional TetrisEngine project.
 
 Print help.
 ```bash

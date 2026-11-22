@@ -4,7 +4,6 @@
 #include <tetris/tetrisboard.h>
 #include <tetris/helper.h>
 #include <tetris/ai.h>
-#include <calc/calculatorexception.h>
 
 #include <fmt/core.h>
 
@@ -174,7 +173,10 @@ void printGameResult(const Tetris& tetris, const Flags& flags, const std::chrono
 	
 	if (flags.play_) {
 		printBoard(tetris.tetrisBoard);
-		fmt::println("AI: {}", flags.ai_.getValueFunction());
+		const auto& weights = flags.ai_.getWeights();
+		fmt::println("AI weights: {}, {}, {}, {}, {}, {}, {}",
+			weights.landingHeight, weights.erodedPieces, weights.rowTransitions, weights.columnTransitions,
+			weights.holes, weights.cumulativeWells, weights.holeDepth);
 		fmt::println("Turns: {}", tetris.turns);
 		fmt::println("Time in seconds: {:.{}f}", gameTime.count(), 2);
 	}
@@ -239,7 +241,10 @@ void runGame(Tetris& tetris) {
 		auto state = ai.calculateBestState(tetrisBoard, flags.depth_);
 
 		if (flags.play_) {
-			fmt::println("AI: {}", ai.getValueFunction());
+			const auto& weights = ai.getWeights();
+			fmt::println("AI weights: {}, {}, {}, {}, {}, {}, {}",
+				weights.landingHeight, weights.erodedPieces, weights.rowTransitions, weights.columnTransitions,
+				weights.holes, weights.cumulativeWells, weights.holeDepth);
 			fmt::println("Turns: {}", tetris.turns);
 			playBoard = tetrisBoard;
 		}
@@ -250,10 +255,6 @@ void runGame(Tetris& tetris) {
 
 		if (flags.play_) {
 			fmt::println("Value: {}", value);
-			const auto& variables = ai.getCalculator().getVariables();
-			for (const auto& name : variables) {
-				fmt::println("{} = {:.{}f}\t", name, ai.getCalculator().extractVariableValue(name), 2, "\t");
-			}
 			printBoard(playBoard);
 		}
 		

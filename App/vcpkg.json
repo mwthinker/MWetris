@@ -8,7 +8,6 @@
 	"dependencies": [
 		"signal",
 		"cppsdl3",
-		"calculator",
 
 		"protobuf",
 		"nlohmann-json",

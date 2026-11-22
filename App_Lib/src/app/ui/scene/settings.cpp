@@ -279,7 +279,25 @@ namespace app::ui::scene {
 			ImGui::SeparatorText(definition.name.empty() ? "Unnamed AI" : definition.name.c_str());
 			ImGui::PopFont();
 			ImGui::InputText("Name", &definition.name);
-			ImGui::InputTextMultiline("Value function", &definition.valueFunction, {0.f, 55.f});
+			constexpr float weightStep = 0.1f;
+			if (ImGui::BeginTable("Weights", 3, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings)) {
+				auto inputWeight = [&](const char* label, float& value) {
+					ImGui::TableNextColumn();
+					ImGui::TextUnformatted(label);
+					ImGui::SetNextItemWidth(-FLT_MIN);
+					ImGui::PushID(label);
+					ImGui::InputScalar("##Value", ImGuiDataType_Float, &value, &weightStep);
+					ImGui::PopID();
+				};
+				inputWeight("Landing height", definition.weights.landingHeight);
+				inputWeight("Eroded pieces", definition.weights.erodedPieces);
+				inputWeight("Row transitions", definition.weights.rowTransitions);
+				inputWeight("Column transitions", definition.weights.columnTransitions);
+				inputWeight("Holes", definition.weights.holes);
+				inputWeight("Cumulative wells", definition.weights.cumulativeWells);
+				inputWeight("Hole depth", definition.weights.holeDepth);
+				ImGui::EndTable();
+			}
 			bool inUse = std::ranges::find(draft_.activeAiNames, definition.name) != draft_.activeAiNames.end();
 			ImGui::BeginDisabled(inUse);
 			if (ImGui::MediumButton("Delete")) {
@@ -298,7 +316,15 @@ namespace app::ui::scene {
 			for (int suffix = 2; std::ranges::find(draft_.ais, name, &Configuration::AiDefinition::name) != draft_.ais.end(); ++suffix) {
 				name = "Custom AI " + std::to_string(suffix);
 			}
-			draft_.ais.push_back({std::move(name), "-1*holes - 0.4*landingHeight"});
+			draft_.ais.push_back({
+				.name = std::move(name),
+				.weights = {
+					.landingHeight = -0.4f,
+					.holes = -1.f,
+					.cumulativeWells = 0.f,
+					.holeDepth = 0.f,
+				},
+			});
 		}
 	}
 

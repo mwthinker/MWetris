@@ -50,18 +50,28 @@ namespace sdl {
 
 namespace {
 
-	void replaceAll(std::string& value, std::string_view from, std::string_view to) {
-		std::size_t position = 0;
-		while ((position = value.find(from, position)) != std::string::npos) {
-			value.replace(position, from.size(), to);
-			position += to.size();
-		}
+	tetris::AiWeights aiWeightsFromJson(const json& document) {
+		return {
+			.landingHeight = document.at("landingHeight").get<float>(),
+			.erodedPieces = document.at("erodedPieces").get<float>(),
+			.rowTransitions = document.at("rowTransitions").get<float>(),
+			.columnTransitions = document.at("columnTransitions").get<float>(),
+			.holes = document.at("holes").get<float>(),
+			.cumulativeWells = document.at("cumulativeWells").get<float>(),
+			.holeDepth = document.at("holeDepth").get<float>(),
+		};
 	}
 
-	std::string migrateAiValueFunction(std::string valueFunction) {
-		replaceAll(valueFunction, "rowHoles", "rowTransitions");
-		replaceAll(valueFunction, "columnHoles", "columnTransitions");
-		return valueFunction;
+	json aiWeightsToJson(const tetris::AiWeights& weights) {
+		return {
+			{"landingHeight", weights.landingHeight},
+			{"erodedPieces", weights.erodedPieces},
+			{"rowTransitions", weights.rowTransitions},
+			{"columnTransitions", weights.columnTransitions},
+			{"holes", weights.holes},
+			{"cumulativeWells", weights.cumulativeWells},
+			{"holeDepth", weights.holeDepth},
+		};
 	}
 
 }
@@ -70,11 +80,11 @@ namespace app {
 
 	void from_json(const json& j, Configuration::Ai& ai) {
 		auto name = j.at("name").get<std::string>();
-		auto valueFunction = migrateAiValueFunction(j.at("valueFunction").get<std::string>());
+		auto weights = aiWeightsFromJson(j.at("weights"));
 
 		ai = Configuration::Ai{
 			.name = name,
-			.ai = valueFunction,
+			.ai = tetris::Ai{weights},
 		};
 	}
 
@@ -161,14 +171,6 @@ namespace app {
 			stream = std::ifstream(APPLICATION_JSON);
 		}
 		stream >> impl_->jsonObject;
-		if (auto ais = impl_->jsonObject.find("ais"); ais != impl_->jsonObject.end() && ais->is_array()) {
-			for (auto& definition : *ais) {
-				if (auto valueFunction = definition.find("valueFunction");
-					valueFunction != definition.end() && valueFunction->is_string()) {
-					*valueFunction = migrateAiValueFunction(valueFunction->get<std::string>());
-				}
-			}
-		}
 	}
 
 	std::filesystem::path Configuration::getSaveDirectory() const {
@@ -380,7 +382,7 @@ namespace {
 			for (const auto& definition : document.at("ais")) {
 				settings.ais.push_back({
 					.name = definition.at("name").get<std::string>(),
-					.valueFunction = definition.at("valueFunction").get<std::string>(),
+					.weights = aiWeightsFromJson(definition.at("weights")),
 				});
 			}
 			settings.board.colorScheme = Configuration::detectColorScheme(settings.board);
@@ -475,7 +477,7 @@ namespace {
 			for (const auto& definition : settings.ais) {
 				document["ais"].push_back({
 					{"name", definition.name},
-					{"valueFunction", definition.valueFunction},
+					{"weights", aiWeightsToJson(definition.weights)},
 				});
 			}
 		}
@@ -1240,13 +1242,13 @@ namespace app {
 			if (!aiNames.insert(definition.name).second) {
 				return std::unexpected{"AI names must be unique and 'Default' is reserved."};
 			}
-			if (definition.valueFunction.empty()) {
-				return std::unexpected{"AI value functions cannot be empty."};
-			}
-			try {
-				tetris::Ai{definition.valueFunction, true};
-			} catch (const std::exception& exception) {
-				return std::unexpected{"Invalid AI '" + definition.name + "': " + exception.what()};
+			const auto& weights = definition.weights;
+			const std::array values{
+				weights.landingHeight, weights.erodedPieces, weights.rowTransitions, weights.columnTransitions,
+				weights.holes, weights.cumulativeWells, weights.holeDepth,
+			};
+			if (std::ranges::any_of(values, [](float value) { return !std::isfinite(value); })) {
+				return std::unexpected{"AI weights must be finite numbers."};
 			}
 		}
 		for (const auto& activeName : candidate.activeAiNames) {

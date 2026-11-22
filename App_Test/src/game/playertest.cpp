@@ -137,10 +137,15 @@ namespace app::game {
 
 	TEST(PlayerTest, aiExecutesEveryRotationNeededForTargetPlacement) {
 		// Given
-		tetris::Ai ai{
-			"-4.500158825*landingHeight + 3.41812681*erodedPieces"
-			" - 3.217888286*rowTransitions - 9.348695305*columnTransitions"
-			" - 7.899265427*holes - 3.385597224*cumulativeWells"};
+		tetris::Ai ai{tetris::AiWeights{
+			.landingHeight = -4.500158825f,
+			.erodedPieces = 3.41812681f,
+			.rowTransitions = -3.217888286f,
+			.columnTransitions = -9.348695305f,
+			.holes = -7.899265427f,
+			.cumulativeWells = -3.385597224f,
+			.holeDepth = 0.f,
+		}};
 		constexpr tetris::BlockType blockTypes[]{
 			tetris::BlockType::I,
 			tetris::BlockType::J,

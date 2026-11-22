@@ -180,15 +180,39 @@
 	"ais": [
 		{
 			"name": "Default2",
-			"valueFunction": "-0.2*cumulativeWells - 1*holeDepth - 1*holes - 1*landingHeight"
+			"weights": {
+				"landingHeight": -1,
+				"erodedPieces": 0,
+				"rowTransitions": 0,
+				"columnTransitions": 0,
+				"holes": -1,
+				"cumulativeWells": -0.2,
+				"holeDepth": -1
+			}
 		},
 		{
 			"name": "Defensive",
-			"valueFunction": "-0.2*cumulativeWells - 0.8*holeDepth - 1.1*holes - 0.4*landingHeight"
+			"weights": {
+				"landingHeight": -0.4,
+				"erodedPieces": 0,
+				"rowTransitions": 0,
+				"columnTransitions": 0,
+				"holes": -1.1,
+				"cumulativeWells": -0.2,
+				"holeDepth": -0.8
+			}
 		},
 		{
 			"name": "Dellacherie",
-			"valueFunction": "-4.500158825*landingHeight + 3.41812681*erodedPieces - 3.217888286*rowTransitions - 9.348695305*columnTransitions - 7.899265427*holes - 3.385597224*cumulativeWells"
+			"weights": {
+				"landingHeight": -4.500158825,
+				"erodedPieces": 3.41812681,
+				"rowTransitions": -3.217888286,
+				"columnTransitions": -9.348695305,
+				"holes": -7.899265427,
+				"cumulativeWells": -3.385597224,
+				"holeDepth": 0
+			}
 		}
 	]
 }

@@ -304,7 +304,12 @@ TEST_F(TetrisTest, gravityLocksHardDroppedBlock) {
 
 TEST_F(TetrisTest, aiEvaluationLocksCandidateBeforeScoringBoard) {
 	TetrisBoard board{TetrisWidth, TetrisHeight, BlockType::O, BlockType::Z};
-	Ai ai{"-1*holes", true};
+	Ai ai{AiWeights{
+		.landingHeight = 0.f,
+		.holes = -1.f,
+		.cumulativeWells = 0.f,
+		.holeDepth = 0.f,
+	}};
 
 	ai.moveBlockToGroundCalculateValue({}, board);
 
@@ -316,6 +321,26 @@ TEST_F(TetrisTest, aiEvaluationLocksCandidateBeforeScoringBoard) {
 	}
 	EXPECT_EQ(4, occupiedSquares);
 	EXPECT_EQ(BlockType::Z, board.getCurrentBlockType());
+}
+
+TEST_F(TetrisTest, aiEvaluationAppliesConfiguredFeatureWeights) {
+	// Given
+	TetrisBoard board{TetrisWidth, TetrisHeight, BlockType::O, BlockType::Z};
+	auto expectedBoard = board;
+	moveBlockToBeforeImpact(Ai::State{}, expectedBoard);
+	const float expectedValue = 2.f * calculateBlockMeanHeight(expectedBoard.getBlock());
+	Ai ai{AiWeights{
+		.landingHeight = 2.f,
+		.holes = 0.f,
+		.cumulativeWells = 0.f,
+		.holeDepth = 0.f,
+	}};
+
+	// When
+	const float value = ai.moveBlockToGroundCalculateValue({}, board);
+
+	// Then
+	EXPECT_FLOAT_EQ(expectedValue, value);
 }
 
 TEST_F(TetrisTest, aiCalculatesBoardFeatures) {

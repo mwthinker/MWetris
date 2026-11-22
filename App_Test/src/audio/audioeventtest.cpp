@@ -53,7 +53,12 @@ namespace app::audio {
 
 	TEST(AudioEventTest, ignoresAiAndRemotePlayerEvents) {
 		// Given
-		auto ai = game::createAiPlayer(tetris::Ai{"-1*holes"});
+		auto ai = game::createAiPlayer(tetris::Ai{tetris::AiWeights{
+			.landingHeight = 0.f,
+			.holes = -1.f,
+			.cumulativeWells = 0.f,
+			.holeDepth = 0.f,
+		}});
 		auto remote = game::createRemotePlayer();
 		game::TetrisBoardEvent event{tetris::BoardEvent::PlayerMovedBlock, 0};
 

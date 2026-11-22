@@ -94,7 +94,10 @@ namespace app {
 			document["ai4"] = "Default";
 			document["ais"] = nlohmann::json::array({{
 				{"name", "Careful"},
-				{"valueFunction", "-1*holes"},
+				{"weights", {
+					{"landingHeight", 0}, {"erodedPieces", 0}, {"rowTransitions", 0},
+					{"columnTransitions", 0}, {"holes", -1}, {"cumulativeWells", 0}, {"holeDepth", 0},
+				}},
 			}});
 			return document;
 		}
@@ -465,7 +468,15 @@ namespace app {
 		settings.window.uiScale = 1.25f;
 		settings.board.showDownBlock = false;
 		settings.activeAiNames[2] = "Careful";
-		settings.ais.push_back({"Aggressive", "-0.5*holes - landingHeight"});
+		settings.ais.push_back({
+			.name = "Aggressive",
+			.weights = {
+				.landingHeight = -1.f,
+				.holes = -0.5f,
+				.cumulativeWells = 0.f,
+				.holeDepth = 0.f,
+			},
+		});
 		settings.audio.masterVolume = 0.45f;
 		settings.audio.musicEnabled = false;
 		settings.audioAssets.game.move = "custom/move.wav";

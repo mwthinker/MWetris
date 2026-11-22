@@ -159,7 +159,7 @@ namespace app {
 
 		struct AiDefinition {
 			std::string name;
-			std::string valueFunction;
+			tetris::AiWeights weights;
 
 			bool operator==(const AiDefinition&) const = default;
 		};

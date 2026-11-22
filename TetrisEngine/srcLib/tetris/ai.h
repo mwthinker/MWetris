@@ -3,10 +3,6 @@
 
 #include "tetrisboard.h"
 
-#include <calc/calculator.h>
-
-#include <string>
-#include <vector>
 #include <limits>
 
 namespace tetris {
@@ -17,7 +13,7 @@ namespace tetris {
 	};
 
 	struct ColumnRoughness {
-		int holes_;
+		int holes;
 		int bumpiness;
 	};
 
@@ -35,28 +31,28 @@ namespace tetris {
 	int calculateHoleDepth(const TetrisBoard& board);
 	int calculateRowHoles(const TetrisBoard& board);
 
-	struct AiParameters {
-		bool landingHeight;
-		bool erodedPieces;
-		bool rowTransitions;
-		bool columnTransitions;
-		bool holes;
-		bool cumulativeWells;
-		bool holeDepth;
+	struct AiWeights {
+		float landingHeight;
+		float erodedPieces;
+		float rowTransitions;
+		float columnTransitions;
+		float holes;
+		float cumulativeWells;
+		float holeDepth;
+
+		bool operator==(const AiWeights&) const = default;
 	};
 
 	class Ai {
 	public:
-		Ai();
-
-		Ai(const std::string& valueFunction, bool allowException = false);
-
-		const std::string& getValueFunction() const {
-			return valueFunction_;
+		Ai() = default;
+		
+		explicit Ai(AiWeights weights)
+			: weights_{weights} {
 		}
 
-		const calc::Calculator& getCalculator() const {
-			return calculator_;
+		const AiWeights& getWeights() const {
+			return weights_;
 		}
 
 		struct State {
@@ -69,16 +65,9 @@ namespace tetris {
 		float moveBlockToGroundCalculateValue(const State& state, TetrisBoard& board);
 
 	private:
-		void initCalculator(bool allowException);
-		void initAiParameters(const calc::Calculator& calculator, const calc::Cache& cache);
-
 		State calculateBestStateRecursive(const TetrisBoard& board, int depth);
 		
-		std::string valueFunction_;
-
-		calc::Calculator calculator_;
-		calc::Cache cache_;
-		AiParameters parameters_{};
+		AiWeights weights_{};
 	};
 
 	template <typename Board>

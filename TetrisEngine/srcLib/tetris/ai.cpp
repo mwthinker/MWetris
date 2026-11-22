@@ -1,8 +1,5 @@
 #include "ai.h"
 
-#include <calc/cache.h>
-#include <calc/calculatorexception.h>
-
 #include <limits>
 #include <cmath>
 
@@ -58,10 +55,6 @@ namespace tetris {
 			return states;
 		}
 
-		constexpr const char* getDefaultValueFunction() {
-			return "-0.2*cumulativeWells - 1*holeDepth - 1*holes - 1*landingHeight";
-		}
-
 		bool isAtLeastOneFilledSquareAbowe(int x, int y, const TetrisBoard& board, size_t highestRow) {
 			for (++y; y <= highestRow; ++y) {
 				if (board.getBlockType(x, y) != BlockType::Empty) {
@@ -102,7 +95,7 @@ namespace tetris {
 			for (int row = 1; row < highestUsedRow; ++row) {
 				bool hole = board.getBlockType(column, row) == BlockType::Empty;
 				if (lastHole != hole) {
-					roughness.holes_ += 1;
+					roughness.holes += 1;
 					lastHole = hole;
 				}
 				if (!hole) {
@@ -309,19 +302,7 @@ namespace tetris {
 		return edges;
 	}
 	
-	Ai::Ai()
-		: Ai{getDefaultValueFunction()} {
-	}
-
-	Ai::Ai(const std::string& valueFunction, bool allowException)
-		: valueFunction_{valueFunction} {
-		
-		initCalculator(allowException);
-	}
-
 	Ai::State Ai::calculateBestState(const TetrisBoard& board, int depth) {
-		calculator_.updateVariable("rows", (float) board.getRows());
-		calculator_.updateVariable("columns", (float) board.getColumns());
 		if (depth >= 2) {
 			return calculateBestStateRecursive(board, 2);
 		} else if (depth == 1) {
@@ -367,63 +348,30 @@ namespace tetris {
 
 	float Ai::moveBlockToGroundCalculateValue(const State& state, TetrisBoard& board) {
 		moveBlockToBeforeImpact(state, board);
-		if (parameters_.landingHeight) {
-			calculator_.updateVariable("landingHeight", calculateBlockMeanHeight(board.getBlock()));
+		float value = 0.f;
+		if (weights_.landingHeight != 0.f) {
+			value += weights_.landingHeight * calculateBlockMeanHeight(board.getBlock());
 		}
-		if (parameters_.erodedPieces) {
-			calculator_.updateVariable("erodedPieces", (float) calculateErodedPieces(board));
+		if (weights_.erodedPieces != 0.f) {
+			value += weights_.erodedPieces * static_cast<float>(calculateErodedPieces(board));
 		}
 		board.update(Move::DownGravity);
-		if (parameters_.rowTransitions) {
-			calculator_.updateVariable("rowTransitions", (float) calculateRowTransitions(board));
+		if (weights_.rowTransitions != 0.f) {
+			value += weights_.rowTransitions * static_cast<float>(calculateRowTransitions(board));
 		}
-		if (parameters_.columnTransitions) {
-			calculator_.updateVariable("columnTransitions", (float) calculateColumnTransitions(board));
+		if (weights_.columnTransitions != 0.f) {
+			value += weights_.columnTransitions * static_cast<float>(calculateColumnTransitions(board));
 		}
-		if (parameters_.holes) {
-			calculator_.updateVariable("holes", (float) calculateNumberOfHoles(board));
+		if (weights_.holes != 0.f) {
+			value += weights_.holes * static_cast<float>(calculateNumberOfHoles(board));
 		}
-		if (parameters_.cumulativeWells) {
-			calculator_.updateVariable("cumulativeWells", (float) calculateCumulativeWells(board));
+		if (weights_.cumulativeWells != 0.f) {
+			value += weights_.cumulativeWells * static_cast<float>(calculateCumulativeWells(board));
 		}
-		if (parameters_.holeDepth) {
-			calculator_.updateVariable("holeDepth", (float) calculateHoleDepth(board));
+		if (weights_.holeDepth != 0.f) {
+			value += weights_.holeDepth * static_cast<float>(calculateHoleDepth(board));
 		}
-		return calculator_.excecute(cache_);
-	}
-
-	void Ai::initCalculator(bool allowException) {
-		calculator_.addVariable("landingHeight", 0);
-		calculator_.addVariable("erodedPieces", 0);
-		calculator_.addVariable("rowTransitions", 0);
-		calculator_.addVariable("columnTransitions", 0);
-		calculator_.addVariable("holes", 0);
-		calculator_.addVariable("cumulativeWells", 0);
-		calculator_.addVariable("holeDepth", 0);
-
-		calculator_.addVariable("rows", 0);
-		calculator_.addVariable("columns", 0);
-
-		if (allowException) {
-			cache_ = calculator_.preCalculate(valueFunction_);
-		} else {
-			try {
-				cache_ = calculator_.preCalculate(valueFunction_);
-			} catch (calc::CalculatorException exception) {
-				cache_ = calculator_.preCalculate("0");
-			}
-		}
-		initAiParameters(calculator_, cache_);
-	}
-
-	void Ai::initAiParameters(const calc::Calculator& calculator, const calc::Cache& cache) {
-		parameters_.landingHeight = calculator_.hasVariable("landingHeight", cache_);
-		parameters_.erodedPieces = calculator_.hasVariable("erodedPieces", cache_);
-		parameters_.rowTransitions = calculator_.hasVariable("rowTransitions", cache_);
-		parameters_.columnTransitions = calculator_.hasVariable("columnTransitions", cache_);
-		parameters_.holes = calculator_.hasVariable("holes", cache_);
-		parameters_.cumulativeWells = calculator_.hasVariable("cumulativeWells", cache_);
-		parameters_.holeDepth = calculator_.hasVariable("holeDepth", cache_);
+		return value;
 	}
 
 }

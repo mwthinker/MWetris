@@ -2,7 +2,6 @@
 #define FLAGS_H
 
 #include <tetris/ai.h>
-#include <calc/calculatorexception.h>
 
 #include <chrono>
 #include <queue>
