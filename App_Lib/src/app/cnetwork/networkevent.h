@@ -21,6 +21,7 @@ namespace app::cnetwork {
 	struct PlayerSlotEvent {
 		game::PlayerSlot playerSlot;
 		int index;
+		network::ClientId clientId;
 	};
 
 	struct RestartEvent {};

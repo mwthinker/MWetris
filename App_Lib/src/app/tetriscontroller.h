@@ -40,6 +40,7 @@ namespace app {
 	struct PlayerSlotEvent {
 		game::PlayerSlot playerSlot;
 		int slot;
+		network::ClientId clientId;
 	};
 
 	enum class GameRoomType {
@@ -119,6 +120,7 @@ namespace app {
 		game::PlayerPtr getDefaultPlayer() const;
 
 		const std::vector<network::GameRoomClient>& getGameRoomClients() const;
+		const network::ClientId& getGameRoomClientId() const;
 
 		bool isConnectedToServer() const;
 
@@ -151,6 +153,7 @@ namespace app {
 		GameRoomType gameRoomType_ = GameRoomType::OutsideGameRoom;
 		game::GameRulesConfig gameRulesConfig_;
 		std::vector<network::GameRoomClient> gameRoomClients_;
+		network::ClientId gameRoomClientId_;
 	};
 
 }

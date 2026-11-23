@@ -63,6 +63,7 @@ namespace app::ui::scene {
 		mw::signals::ScopedConnections connections_;
 
 		std::vector<game::PlayerSlot> playerSlots_;
+		std::vector<network::ClientId> playerSlotClientIds_;
 		bool openPopUp_ = false;
 		std::unique_ptr<AddPlayer> addPlayer_;
 		std::string gameRoomId_;

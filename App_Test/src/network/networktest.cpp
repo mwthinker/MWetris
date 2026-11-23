@@ -213,20 +213,26 @@ namespace app::cnetwork {
 		EXPECT_EQ(actualPlayerSlotEvents.size(), 6);
 		network::expectEqual(actualPlayerSlotEvents[0], 0, game::Human{
 			.name = "name 0"
-			});
+		});
 		network::expectEqual(actualPlayerSlotEvents[1], 1, game::ClosedSlot{});
 		network::expectEqual(actualPlayerSlotEvents[2], 2, game::Remote{
 			.name = "name 2",
 			.ai = false,
-			});
+		});
 		network::expectEqual(actualPlayerSlotEvents[3], 3, game::OpenSlot{});
 		network::expectEqual(actualPlayerSlotEvents[4], 4, game::Remote{
 			.name = "name 4",
 			.ai = true,
-			});
+		});
 		network::expectEqual(actualPlayerSlotEvents[5], 5, game::Ai{
 			.name = "name 5"
-			});
+		});
+		EXPECT_EQ(actualPlayerSlotEvents[0].clientId, network::ClientId{"client id 0"});
+		EXPECT_EQ(actualPlayerSlotEvents[1].clientId, network::ClientId{});
+		EXPECT_EQ(actualPlayerSlotEvents[2].clientId, network::ClientId{"client id 2"});
+		EXPECT_EQ(actualPlayerSlotEvents[3].clientId, network::ClientId{});
+		EXPECT_EQ(actualPlayerSlotEvents[4].clientId, network::ClientId{"client id 4"});
+		EXPECT_EQ(actualPlayerSlotEvents[5].clientId, network::ClientId{"client id 0"});
 	}
 
 	TEST_F(NetworkTest, receiveGameLoobyAndSetSlot) {

@@ -9,8 +9,6 @@
 #include "ui/theme.h"
 #include "util/auxiliary.h"
 
-#include <sdl/color.h>
-
 #include <algorithm>
 #include <array>
 #include <string>
@@ -46,19 +44,6 @@ namespace app::ui::scene {
 			return usedDevices;
 		}
 
-		sdl::Color getColor(int connectionId) {
-			switch (connectionId) {
-				case 0: return sdl::color::html::Cyan;
-				case 1: return sdl::color::html::Blue;
-				case 2: return sdl::color::html::Orange;
-				case 3: return sdl::color::html::Yellow;
-				case 4: return sdl::color::html::Green;
-				case 5: return sdl::color::html::Purple;
-				case 6: return sdl::color::html::Red;
-			}
-			return sdl::color::Red;
-		}
-
 	}
 
 	GameRoomLooby::GameRoomLooby(std::shared_ptr<TetrisController> tetrisController, std::shared_ptr<game::DeviceManager> deviceManager, std::shared_ptr<ControlProfiles> controlProfiles)
@@ -67,6 +52,7 @@ namespace app::ui::scene {
 
 		for (int i = 0; i < 4; ++i) {
 			playerSlots_.push_back(game::OpenSlot{});
+			playerSlotClientIds_.emplace_back();
 		}
 
 		connections_ += tetrisController_->tetrisEvent.connect([this](const TetrisEvent& tetrisEvent) {
@@ -84,6 +70,7 @@ namespace app::ui::scene {
 
 	void GameRoomLooby::onPlayerSlotEvent(const PlayerSlotEvent& playerSlotEvent) {
 		playerSlots_[playerSlotEvent.slot] = playerSlotEvent.playerSlot;
+		playerSlotClientIds_[playerSlotEvent.slot] = playerSlotEvent.clientId;
 	}
 
 	void GameRoomLooby::imGuiUpdate(const DeltaTime& deltaTime) {
@@ -101,9 +88,57 @@ namespace app::ui::scene {
 		}
 		ImGui::Spacing();
 		ImGui::SecondaryText(networkLobby ? "Invite players and configure the match." : "Add local players and configure the match.");
-		ImGui::Dummy({0.f, 4.f});
-		ImGui::Separator();
-		ImGui::Dummy({0.f, 6.f});
+		ImGui::Dummy({0.f, 10.f});
+
+		auto drawOnlineInvite = [&]() {
+			gameRoomId_ = tetrisController_->getGameRoomId();
+
+			if (!gameRoomId_.empty()) {
+				ImGui::PushFont(Configuration::getInstance().getImGuiMediumFont(), 0.f);
+				ImGui::AlignTextToFramePadding();
+				ImGui::Text("Room code:  %s", gameRoomId_.c_str());
+				ImGui::PopFont();
+				ImGui::SameLine();
+				if (ImGui::MediumButton("Copy code", {100.f * scale, 30.f * scale})) {
+					ImGui::SetClipboardText(gameRoomId_.c_str());
+				}
+				ImGui::SecondaryText("Share this code so others can join.");
+			}
+		};
+
+		auto drawConnectedDevices = [&]() {
+			const auto& clients = tetrisController_->getGameRoomClients();
+			ImGui::PushFont(Configuration::getInstance().getImGuiMediumFont(), 0.f);
+			ImGui::TextUnformatted("Connected Devices");
+			ImGui::PopFont();
+			if (clients.empty()) {
+				ImGui::SecondaryText("No devices connected");
+				return;
+			}
+			const float namesColumnX = ImGui::GetCursorPosX() + 140.f * scale;
+			for (const auto& client : clients) {
+				std::string playerNames;
+				for (int i = 0; i < playerSlots_.size(); ++i) {
+					if (playerSlotClientIds_[i] != client.clientId) {
+						continue;
+					}
+					std::visit([&](const auto& slot) {
+						using T = std::decay_t<decltype(slot)>;
+						if constexpr (std::is_same_v<T, game::Human> || std::is_same_v<T, game::Ai> || std::is_same_v<T, game::Remote>) {
+							if (!playerNames.empty()) {
+								playerNames += ", ";
+							}
+							playerNames += slot.name;
+						}
+					}, playerSlots_[i]);
+				}
+
+				const bool thisDevice = client.clientId == tetrisController_->getGameRoomClientId();
+				ImGui::TextUnformatted(thisDevice ? "This device" : "Remote device");
+				ImGui::SameLine(namesColumnX);
+				ImGui::SecondaryText(playerNames.empty() ? "Choosing players..." : playerNames.c_str());
+			}
+		};
 
 		auto drawPlayerCards = [&]() {
 			ImGui::PushFont(Configuration::getInstance().getImGuiMediumFont(), 0.f);
@@ -122,7 +157,6 @@ namespace app::ui::scene {
 					ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.f * scale, 10.f * scale});
 					if (ImGui::BeginChild("Player card", {0.f, 150.f * scale}, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
 						ImGui::Text(compactCards ? "P%d" : "Player %d", i + 1);
-						ImGui::Separator();
 						ImGui::Spacing();
 						std::visit([&](auto&& slot) {
 							using T = std::decay_t<decltype(slot)>;
@@ -201,35 +235,20 @@ namespace app::ui::scene {
 				ImGui::SliderInt("Starting level", &config->startLevel, 0, game::TetrisMaxLevel);
 			}
 
-			if (networkLobby) {
-				gameRoomId_ = tetrisController_->getGameRoomId();
-				ImGui::Spacing();
-				ImGui::SeparatorText("Room");
-				if (!gameRoomId_.empty()) {
-					ImGui::SetNextItemWidth(std::max(80.f * scale, ImGui::GetContentRegionAvail().x - 70.f * scale));
-					ImGui::InputText("##RoomId", &gameRoomId_, ImGuiInputTextFlags_ReadOnly);
-					ImGui::SameLine();
-					if (ImGui::MediumButton("Copy", {60.f * scale, 0.f})) {
-						ImGui::SetClipboardText(gameRoomId_.c_str());
-					}
-				}
-
-				const auto& clients = tetrisController_->getGameRoomClients();
-				ImGui::Text("Connected: %d", static_cast<int>(clients.size()));
-				for (const auto& client : clients) {
-					ImGui::TextWithBackgroundColor(client.connectionId, getColor(client.connectionId), {3.f, 1.f});
-					ImGui::SameLine();
-					ImGui::TextUnformatted(client.clientId.c_str());
-				}
-			}
 		};
 
 		if (ImGui::BeginChild("Lobby content", {0.f, -65.f * scale})) {
+			if (networkLobby) {
+				drawOnlineInvite();
+				ImGui::Dummy({0.f, 14.f});
+			}
 			drawPlayerCards();
-			ImGui::Spacing();
-			ImGui::Separator();
-			ImGui::Spacing();
+			ImGui::Dummy({0.f, 14.f});
 			drawGameSettings();
+			if (networkLobby) {
+				ImGui::Dummy({0.f, 14.f});
+				drawConnectedDevices();
+			}
 		}
 		ImGui::EndChild();
 
@@ -294,6 +313,7 @@ namespace app::ui::scene {
 			spdlog::error("Bug, should be type CreateGameData: {}", exp.what());
 		}
 		reset(playerSlots_);
+		std::ranges::fill(playerSlotClientIds_, network::ClientId{});
 	}
 
 	void GameRoomLooby::switchedFrom() {

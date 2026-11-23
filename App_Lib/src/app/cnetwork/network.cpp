@@ -438,7 +438,7 @@ namespace app::cnetwork {
 						networkSlots_.emplace_back(game::Remote{
 							.name = tpSlot.name(),
 							.ai = tpSlot.ai()
-						}, clientId_);
+						}, tpSlot.client_id());
 					}
 					break;
 				case tp_s2c::GameLooby_SlotType_OPEN_SLOT:
@@ -452,7 +452,8 @@ namespace app::cnetwork {
 			}
 			networkEvent(PlayerSlotEvent{
 				.playerSlot = networkSlots_[index].playerSlot,
-				.index = index
+				.index = index,
+				.clientId = networkSlots_[index].clientId
 			});
 			++index;
 		}

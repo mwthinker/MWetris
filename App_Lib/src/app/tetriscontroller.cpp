@@ -63,7 +63,8 @@ namespace app {
 	void TetrisController::onNetworkEvent(const cnetwork::PlayerSlotEvent& playerSlotEvent) {
 		tetrisEvent(PlayerSlotEvent{
 			.playerSlot = playerSlotEvent.playerSlot,
-			.slot = playerSlotEvent.index
+			.slot = playerSlotEvent.index,
+			.clientId = playerSlotEvent.clientId
 		});
 	}
 
@@ -77,6 +78,7 @@ namespace app {
 	}
 
 	void TetrisController::onNetworkEvent(const cnetwork::JoinGameRoomEvent& joinGameRoomEvent) {
+		gameRoomClientId_ = joinGameRoomEvent.clientId;
 		setGameRoomType(GameRoomType::NetworkGameRoomLooby);
 	}
 
@@ -90,6 +92,8 @@ namespace app {
 	}
 
 	void TetrisController::onNetworkEvent(const cnetwork::LeaveGameRoomEvent& leaveGameRoomEvent) {
+		gameRoomClientId_ = {};
+		gameRoomClients_.clear();
 		setGameRoomType(GameRoomType::OutsideGameRoom);
 	}
 
@@ -109,6 +113,8 @@ namespace app {
 	void TetrisController::onNetworkEvent(const cnetwork::NetworkErrorEvent& networkErrorEvent) {
 		if (network_->isInsideGameRoom()) {
 			// Only for network games.
+			gameRoomClientId_ = {};
+			gameRoomClients_.clear();
 			setGameRoomType(GameRoomType::OutsideGameRoom);
 		}
 		tetrisEvent(networkErrorEvent);
@@ -280,7 +286,7 @@ namespace app {
 		if (network_->isInsideGameRoom()) {
 			network_->setPlayerSlot(playerSlot, slot);
 		} else {
-			tetrisEvent(PlayerSlotEvent{playerSlot, slot});
+			tetrisEvent(PlayerSlotEvent{playerSlot, slot, {}});
 		}
 	}
 
@@ -391,6 +397,10 @@ namespace app {
 
 	const std::vector<network::GameRoomClient>& TetrisController::getGameRoomClients() const {
 		return gameRoomClients_;
+	}
+
+	const network::ClientId& TetrisController::getGameRoomClientId() const {
+		return gameRoomClientId_;
 	}
 
 	bool TetrisController::isConnectedToServer() const {
