@@ -127,11 +127,14 @@ namespace app::game {
 		});
 
 		// When
+		player->update(0.0);
+		const int firstUpdateHardDrops = hardDrops;
 		for (int update = 0; update < 100; ++update) {
 			player->update(0.02);
 		}
 
 		// Then
+		EXPECT_EQ(firstUpdateHardDrops, 1);
 		EXPECT_GT(hardDrops, 1);
 	}
 

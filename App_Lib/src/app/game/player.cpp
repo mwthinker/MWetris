@@ -186,10 +186,10 @@ namespace app::game {
 		}
 
 		void updateMove(tetris::TetrisBoard& tetrisBoard, double deltaTime, PlayerBoardEventInvoker& invoker) override {
+			const auto input = computer_.update(tetrisBoard, deltaTime);
 			for (const auto action : computer_.takeBlitzActions()) {
 				(void)tetrisBoardController_.enqueue(InputCommand{action, 0});
 			}
-			const auto input = computer_.update(tetrisBoard, deltaTime);
 			enqueuePressTransitions(previousInput_, input);
 			previousInput_ = input;
 			tetrisBoardController_.update(tetrisBoard, input, deltaTime, [&](const PlayerBoardEvent& playerBoardEvent) {
@@ -206,6 +206,7 @@ namespace app::game {
 
 		void reset() override {
 			tetrisBoardController_.reset();
+			computer_.reset();
 			previousInput_ = {};
 		}
 

@@ -23,10 +23,12 @@ namespace app::game {
 
 		Input update(const tetris::TetrisBoard& board, double deltaTime);
 		std::vector<InputAction> takeBlitzActions();
+		void reset();
 
 		void onGameboardEvent(const tetris::TetrisBoard& board, tetris::BoardEvent, int value);
 
 	private:
+		void startMove(const tetris::TetrisBoard& board);
 		Input updateHumanInput(const tetris::TetrisBoard& board, double deltaTime);
 		void startHumanMove(const tetris::TetrisBoard& board);
 		void prepareBlitzMove();
@@ -36,6 +38,7 @@ namespace app::game {
 		AiMovementStyle movementStyle_;
 		tetris::Random random_;
 		std::vector<InputAction> blitzActions_;
+		bool moveInitialized_ = false;
 		double actionDelay_ = 0.0;
 		bool hasTarget_ = false;
 		bool releaseInput_ = false;

@@ -10,6 +10,9 @@ namespace app::game {
 	}
 
 	Input Computer::update(const tetris::TetrisBoard& board, double deltaTime) {
+		if (!moveInitialized_) {
+			startMove(board);
+		}
 		if (movementStyle_ == AiMovementStyle::Human) {
 			return updateHumanInput(board, deltaTime);
 		}
@@ -22,14 +25,26 @@ namespace app::game {
 		return actions;
 	}
 
+	void Computer::reset() {
+		blitzActions_.clear();
+		moveInitialized_ = false;
+		hasTarget_ = false;
+		releaseInput_ = false;
+	}
+
 	void Computer::onGameboardEvent(const tetris::TetrisBoard& board, tetris::BoardEvent event, int value) {
 		if (event == tetris::BoardEvent::CurrentBlockUpdated) {
-			state_ = ai_.calculateBestState(board, 1);
-			if (movementStyle_ == AiMovementStyle::Human) {
-				startHumanMove(board);
-			} else {
-				prepareBlitzMove();
-			}
+			startMove(board);
+		}
+	}
+
+	void Computer::startMove(const tetris::TetrisBoard& board) {
+		state_ = ai_.calculateBestState(board, 1);
+		moveInitialized_ = true;
+		if (movementStyle_ == AiMovementStyle::Human) {
+			startHumanMove(board);
+		} else {
+			prepareBlitzMove();
 		}
 	}
 
