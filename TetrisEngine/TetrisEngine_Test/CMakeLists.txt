@@ -14,11 +14,20 @@ if (GTest_FOUND)
 	enable_testing()
 		
 	add_executable(TetrisEngine_Test
+		../src/flags.cpp
+		src/testflags.cpp
 		src/testtetrisengine.cpp
+	)
+
+	target_include_directories(TetrisEngine_Test
+		PRIVATE
+			../src
 	)
 	
 	target_link_libraries(TetrisEngine_Test
 		PRIVATE
+			argparse::argparse
+			fmt::fmt
 			TetrisEngine_Lib
 			GTest::gtest GTest::gtest_main
 	)

@@ -1,5 +1,4 @@
 #include "flags.h"
-#include "flagsexception.h"
 
 #include <tetris/tetrisboard.h>
 #include <tetris/helper.h>
@@ -183,7 +182,7 @@ void printGameResult(const Tetris& tetris, const Flags& flags, const std::chrono
 
 	while (!outputOrder.empty()) {
 		const auto& flag = outputOrder.front();
-		if (flag == "-T") {
+		if (flag == "time") {
 			if (flags.verbose_) {
 				fmt::print("time = ");
 			}
@@ -192,32 +191,32 @@ void printGameResult(const Tetris& tetris, const Flags& flags, const std::chrono
 				fmt::print("s");
 			}
 			fmt::print("\t");
-		} else if (flag == "-t") {
+		} else if (flag == "turns") {
 			if (flags.verbose_) {
 				fmt::print("turns = ");
 			}
 			fmt::print("{}\t", tetris.turns);
-		} else if (flag == "-c") {
+		} else if (flag == "cleared-rows") {
 			if (flags.verbose_) {
 				fmt::print("cleared-rows = ");
 			}
 			fmt::print("{}\t", tetris.clearedOneRows + tetris.clearedTwoRows * 2 + tetris.clearedThreeRows * 3 + tetris.clearedFourRows * 4);
-		} else if (flag == "-c1") {
+		} else if (flag == "cleared-rows-1") {
 			if (flags.verbose_) {
 				fmt::print("cleared-rows-1 = ");
 			}
 			fmt::print("{}\t", tetris.clearedOneRows);
-		} else if (flag == "-c2") {
+		} else if (flag == "cleared-rows-2") {
 			if (flags.verbose_) {
 				fmt::print("cleared-rows-2 = ");
 			}
 			fmt::print("{}\t", tetris.clearedTwoRows);
-		} else if (flag == "-c3") {
+		} else if (flag == "cleared-rows-3") {
 			if (flags.verbose_) {
 				fmt::print("cleared-rows-3 = ");
 			}
 			fmt::print("{}\t", tetris.clearedThreeRows);
-		} else if (flag == "-c4") {
+		} else if (flag == "cleared-rows-4") {
 			if (flags.verbose_) {
 				fmt::print("cleared-rows-4 = ");
 			}
@@ -271,14 +270,9 @@ int main(const int argc, const char* const argv[]) {
 	Flags flags;
 	try {
 		flags = Flags{argc, argv};
-	} catch (const FlagsException& e) {
+	} catch (const std::exception& e) {
 		fmt::println(stderr, "{}", e.what());
 		return 1;
-	}
-
-	if (flags.printHelp_) {
-		flags.printHelpFunction();
-		return 0;
 	}
 
 	auto start = randomBlockType();

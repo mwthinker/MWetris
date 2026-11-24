@@ -9,7 +9,7 @@ namespace tetris {
 	public:
 		Random() = default;
 		explicit Random(std::mt19937::result_type seed)
-			: engine_(seed) {
+			: engine_{seed} {
 		}
 
 		int generateInt(int min, int max) const {

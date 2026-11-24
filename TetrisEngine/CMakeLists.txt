@@ -20,6 +20,12 @@ set(SOURCES_LIB
 	srcLib/tetris/tetrisboard.h
 )
 
+source_group(TREE
+	${CMAKE_CURRENT_SOURCE_DIR}
+	FILES
+		${SOURCES_LIB}
+)
+
 if (MSVC)
 	configure_file(properties.rc ${CMAKE_CURRENT_BINARY_DIR}/properties.rc)
 endif ()
@@ -34,6 +40,7 @@ target_include_directories(TetrisEngine_Lib
 )
 
 find_package(fmt CONFIG REQUIRED)
+find_package(argparse CONFIG REQUIRED)
 
 if (CODE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 	target_compile_options(TetrisEngine_Lib PUBLIC --coverage)
@@ -68,8 +75,13 @@ endif ()
 set(SOURCES_MAIN
 	src/flags.cpp
 	src/flags.h
-	src/flagsexception.h
 	src/main.cpp
+)
+
+source_group(TREE
+	${CMAKE_CURRENT_SOURCE_DIR}
+	FILES
+		${SOURCES_MAIN}
 )
 
 if (MSVC)
@@ -85,6 +97,7 @@ endif ()
 	
 target_link_libraries(TetrisEngine
 	PRIVATE
+		argparse::argparse
 		fmt::fmt
 		MWetris::TetrisEngine_Lib
 )

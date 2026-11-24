@@ -10,6 +10,7 @@
 - Benchmarks are also opt-in with `-DTetrisEngine_Benchmark=1`.
 
 ## CLI Gotchas
-- CLI flags are custom-parsed in `src/flags.cpp`, not argparse.
+- CLI flags use argparse in `src/flags.cpp`.
+- Select ordered result fields by repeating `-o/--output`.
 - Random-file input for `-f/--file-data` expects block numbers `0..6` (`I,J,L,O,S,T,Z`) and loops back to file start at EOF.
 - AI scoring uses `AiWeights`; zero-weight features are skipped. Validate CLI weight changes with `TetrisEngine --help` or a short simulator run.
