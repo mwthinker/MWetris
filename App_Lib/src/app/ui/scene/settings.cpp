@@ -143,6 +143,7 @@ namespace app::ui::scene {
 				}
 			}
 			draft_ = committed_;
+			syncAiBaselines();
 			loaded_ = true;
 		} catch (const std::exception& exception) {
 			error_ = exception.what();
@@ -154,6 +155,7 @@ namespace app::ui::scene {
 		if (loaded_ && audioEngine_) audioEngine_->previewSettings(committed_);
 		committed_ = {};
 		draft_ = {};
+		aiBaselines_.clear();
 		defaults_.reset();
 		defaultsError_.clear();
 		error_.clear();
@@ -264,15 +266,12 @@ namespace app::ui::scene {
 	}
 
 	void Settings::drawCustomAis() {
-		if (!ImGui::SemiBoldCollapsingHeader("Custom AI")) {
+		if (!ImGui::SemiBoldCollapsingHeader("AI definitions")) {
 			return;
-		}
-		if (defaults_ && draft_.ais != defaults_->ais) {
-			ImGui::TextUnformatted("Definitions");
-			drawDefaultReset("Custom AI definitions", draft_.ais, defaults_->ais);
 		}
 		for (int index = 0; index < std::ssize(draft_.ais); ++index) {
 			auto& definition = draft_.ais[index];
+			auto& baseline = aiBaselines_[index];
 			ImGui::PushID(index);
 			ImGui::PushFont(Configuration::getInstance().getImGuiSemiBoldFont(), 0.f);
 			ImGui::SeparatorText(definition.name.empty() ? "Unnamed AI" : definition.name.c_str());
@@ -281,6 +280,7 @@ namespace app::ui::scene {
 				ImGui::InputText("Name", &definition.name);
 			}
 			constexpr float weightStep = 0.1f;
+			ImGui::BeginDisabled(index == 0);
 			if (ImGui::BeginTable("Weights", 3, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings)) {
 				auto inputWeight = [&](const char* label, float& value) {
 					ImGui::TableNextColumn();
@@ -299,19 +299,38 @@ namespace app::ui::scene {
 				inputWeight("Hole depth", definition.weights.holeDepth);
 				ImGui::EndTable();
 			}
+			ImGui::EndDisabled();
 			bool inUse = std::ranges::find(draft_.activeAiNames, definition.name) != draft_.activeAiNames.end();
+			bool removed = false;
 			ImGui::BeginDisabled(index == 0 || inUse);
-			if (ImGui::MediumButton("Delete")) {
+			if (ImGui::MediumButton(baseline ? "Delete" : "Discard")) {
 				draft_.ais.erase(draft_.ais.begin() + index);
+				aiBaselines_.erase(aiBaselines_.begin() + index);
 				--index;
+				removed = true;
 			}
 			ImGui::EndDisabled();
+			if (removed) {
+				ImGui::PopID();
+				continue;
+			}
 			if (index == 0) {
 				ImGui::SameLine();
-				ImGui::SecondaryText("The default AI cannot be renamed or deleted.");
+				ImGui::SecondaryText("The default AI cannot be edited or deleted.");
 			} else if (inUse) {
 				ImGui::SameLine();
-				ImGui::SecondaryText("Remap active AI slots before deleting.");
+				ImGui::SecondaryText("Remap active AI slots before removing.");
+			}
+			if (baseline && definition != *baseline) {
+				ImGui::SameLine();
+				if (ImGui::MediumButton("Revert changes")) {
+					for (auto& activeName : draft_.activeAiNames) {
+						if (activeName == definition.name) {
+							activeName = baseline->name;
+						}
+					}
+					definition = *baseline;
+				}
 			}
 			ImGui::PopID();
 		}
@@ -329,6 +348,19 @@ namespace app::ui::scene {
 					.holeDepth = 0.f,
 				},
 			});
+			aiBaselines_.push_back(std::nullopt);
+		}
+	}
+
+	void Settings::syncAiBaselines() {
+		aiBaselines_.clear();
+		for (const auto& definition : draft_.ais) {
+			auto saved = std::ranges::find(committed_.ais, definition.name, &Configuration::AiDefinition::name);
+			if (saved == committed_.ais.end()) {
+				aiBaselines_.push_back(std::nullopt);
+			} else {
+				aiBaselines_.push_back(*saved);
+			}
 		}
 	}
 
@@ -469,6 +501,7 @@ namespace app::ui::scene {
 			return;
 		}
 		committed_ = draft_;
+		syncAiBaselines();
 		error_.clear();
 		restartReasons_ = result->restartReasons;
 		if (restartReasons_.empty()) {
@@ -530,6 +563,7 @@ namespace app::ui::scene {
 		ImGui::BeginDisabled(!defaults_);
 		if (ImGui::MediumButton("Restore Defaults", {restoreButtonWidth, 0.f})) {
 			draft_ = *defaults_;
+			syncAiBaselines();
 			error_.clear();
 		}
 		ImGui::EndDisabled();

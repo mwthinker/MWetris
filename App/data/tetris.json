@@ -191,7 +191,7 @@
 			}
 		},
 		{
-			"name": "Defensive",
+			"name": "Casual",
 			"weights": {
 				"landingHeight": -0.4,
 				"erodedPieces": 0,

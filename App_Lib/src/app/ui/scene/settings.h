@@ -43,6 +43,7 @@ namespace app::ui::scene {
 		void drawColorSchemeSelector();
 		void drawAiSelectors();
 		void drawCustomAis();
+		void syncAiBaselines();
 		void apply();
 
 		std::shared_ptr<ControlsPresenter> controlsPresenter_;
@@ -50,6 +51,7 @@ namespace app::ui::scene {
 		std::function<void()> requestRestart_;
 		Configuration::EditableSettings committed_;
 		Configuration::EditableSettings draft_;
+		std::vector<std::optional<Configuration::AiDefinition>> aiBaselines_;
 		std::optional<Configuration::EditableSettings> defaults_;
 		std::string defaultsError_;
 		std::string error_;
