@@ -10,6 +10,11 @@ namespace app::ui {
 		return eventType;
 	}
 
+	inline Uint32 getApplyWindowSettingsEventType() {
+		static const Uint32 eventType = SDL_RegisterEvents(1);
+		return eventType;
+	}
+
 }
 
 #endif

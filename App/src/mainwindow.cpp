@@ -167,23 +167,15 @@ void MainWindow::applyCommittedSettings(const app::Configuration::EditableSettin
 	if (!window_) {
 		return;
 	}
-	if (!previous || previous->window.resizable != settings.window.resizable) {
+	if (previous) {
+		requestWindowSettingsApply(settings.window, previous->window);
+	} else {
 		SDL_SetWindowResizable(window_, settings.window.resizable);
-	}
-	if (!previous || previous->window.bordered != settings.window.bordered) {
 		SDL_SetWindowBordered(window_, settings.window.bordered);
-	}
-	if (!previous || previous->window.minWidth != settings.window.minWidth || previous->window.minHeight != settings.window.minHeight) {
 		SDL_SetWindowMinimumSize(window_, settings.window.minWidth, settings.window.minHeight);
-	}
-	if (!previous || previous->window.width != settings.window.width || previous->window.height != settings.window.height) {
 		SDL_SetWindowSize(window_, settings.window.width, settings.window.height);
-	}
-	if (!previous || previous->window.maximized != settings.window.maximized) {
 		if (settings.window.maximized) {
 			SDL_MaximizeWindow(window_);
-		} else if ((SDL_GetWindowFlags(window_) & SDL_WINDOW_MAXIMIZED) != 0) {
-			SDL_RestoreWindow(window_);
 		}
 	}
 	if (!previous || previous->window.limitFps != settings.window.limitFps) {
@@ -382,6 +374,57 @@ void MainWindow::requestFullscreenToggle() {
 	}
 }
 
+void MainWindow::requestWindowSettingsApply(
+	const app::Configuration::WindowSettings& settings,
+	const app::Configuration::WindowSettings& previous) {
+	if (previous.resizable != settings.resizable) {
+		pendingWindowChanges_.resizableChanged = true;
+		pendingWindowChanges_.resizable = settings.resizable;
+	}
+	if (previous.bordered != settings.bordered) {
+		pendingWindowChanges_.borderedChanged = true;
+		pendingWindowChanges_.bordered = settings.bordered;
+	}
+	if (previous.minWidth != settings.minWidth || previous.minHeight != settings.minHeight) {
+		pendingWindowChanges_.minimumSizeChanged = true;
+		pendingWindowChanges_.minimumWidth = settings.minWidth;
+		pendingWindowChanges_.minimumHeight = settings.minHeight;
+	}
+	if (previous.width != settings.width || previous.height != settings.height) {
+		pendingWindowChanges_.sizeChanged = true;
+		pendingWindowChanges_.width = settings.width;
+		pendingWindowChanges_.height = settings.height;
+	}
+	if (previous.maximized != settings.maximized) {
+		pendingWindowChanges_.maximizedChanged = true;
+		pendingWindowChanges_.maximized = settings.maximized;
+	}
+	if (pendingWindowChanges_.eventQueued) {
+		return;
+	}
+	if (!pendingWindowChanges_.resizableChanged
+		&& !pendingWindowChanges_.borderedChanged
+		&& !pendingWindowChanges_.minimumSizeChanged
+		&& !pendingWindowChanges_.sizeChanged
+		&& !pendingWindowChanges_.maximizedChanged) {
+		return;
+	}
+
+	const auto eventType = app::ui::getApplyWindowSettingsEventType();
+	if (eventType == 0) {
+		spdlog::warn("Could not register window settings event: {}", SDL_GetError());
+		return;
+	}
+	SDL_Event event{};
+	event.type = eventType;
+	event.user.windowID = SDL_GetWindowID(window_);
+	if (!SDL_PushEvent(&event)) {
+		spdlog::warn("Could not request window settings update: {}", SDL_GetError());
+		return;
+	}
+	pendingWindowChanges_.eventQueued = true;
+}
+
 void MainWindow::toggleFullscreen() {
 	draggingWindow_ = false;
 	if (!SDL_SetWindowFullscreen(window_, !isFullscreen())) {
@@ -441,6 +484,33 @@ void MainWindow::processEvent(const SDL_Event& windowEvent) {
 		&& windowEvent.type == toggleFullscreenEventType
 		&& windowEvent.user.windowID == SDL_GetWindowID(window_)) {
 		toggleFullscreen();
+		return;
+	}
+	const auto applyWindowSettingsEventType = app::ui::getApplyWindowSettingsEventType();
+	if (applyWindowSettingsEventType != 0
+		&& windowEvent.type == applyWindowSettingsEventType
+		&& windowEvent.user.windowID == SDL_GetWindowID(window_)) {
+		const auto changes = pendingWindowChanges_;
+		pendingWindowChanges_ = {};
+		if (changes.resizableChanged) {
+			SDL_SetWindowResizable(window_, changes.resizable);
+		}
+		if (changes.borderedChanged) {
+			SDL_SetWindowBordered(window_, changes.bordered);
+		}
+		if (changes.minimumSizeChanged) {
+			SDL_SetWindowMinimumSize(window_, changes.minimumWidth, changes.minimumHeight);
+		}
+		if (changes.sizeChanged) {
+			SDL_SetWindowSize(window_, changes.width, changes.height);
+		}
+		if (changes.maximizedChanged) {
+			if (changes.maximized) {
+				SDL_MaximizeWindow(window_);
+			} else if ((SDL_GetWindowFlags(window_) & SDL_WINDOW_MAXIMIZED) != 0) {
+				SDL_RestoreWindow(window_);
+			}
+		}
 		return;
 	}
 	if (deviceManager_->eventUpdate(windowEvent)) {

@@ -62,6 +62,9 @@ private:
 	void processWindowMouseActions();
 	bool isFullscreen() const;
 	void requestFullscreenToggle();
+	void requestWindowSettingsApply(
+		const app::Configuration::WindowSettings& settings,
+		const app::Configuration::WindowSettings& previous);
 	void toggleFullscreen();
 	void persistWindowState();
 	void applyCommittedSettings(const app::Configuration::EditableSettings& settings, const app::Configuration::EditableSettings* previous = nullptr);
@@ -88,6 +91,21 @@ private:
 	int restoredWindowWidth_ = 0;
 	int restoredWindowHeight_ = 0;
 	bool windowMaximized_ = false;
+	struct PendingWindowChanges {
+		bool eventQueued = false;
+		bool resizableChanged = false;
+		bool resizable = false;
+		bool borderedChanged = false;
+		bool bordered = false;
+		bool minimumSizeChanged = false;
+		int minimumWidth = 0;
+		int minimumHeight = 0;
+		bool sizeChanged = false;
+		int width = 0;
+		int height = 0;
+		bool maximizedChanged = false;
+		bool maximized = false;
+	} pendingWindowChanges_;
 	ImGuiStyle baseImGuiStyle_{};
 	float userUiScale_ = 1.f;
 	bool uiScaleDirty_ = true;
