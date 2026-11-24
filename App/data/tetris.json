@@ -179,15 +179,15 @@
 
 	"ais": [
 		{
-			"name": "Default2",
+			"name": "Default",
 			"weights": {
-				"landingHeight": -1,
-				"erodedPieces": 0,
-				"rowTransitions": 0,
-				"columnTransitions": 0,
-				"holes": -1,
-				"cumulativeWells": -0.2,
-				"holeDepth": -1
+				"landingHeight": -4.500158825,
+				"erodedPieces": 3.41812681,
+				"rowTransitions": -3.217888286,
+				"columnTransitions": -9.348695305,
+				"holes": -7.899265427,
+				"cumulativeWells": -3.385597224,
+				"holeDepth": 0
 			}
 		},
 		{
@@ -200,18 +200,6 @@
 				"holes": -1.1,
 				"cumulativeWells": -0.2,
 				"holeDepth": -0.8
-			}
-		},
-		{
-			"name": "Dellacherie",
-			"weights": {
-				"landingHeight": -4.500158825,
-				"erodedPieces": 3.41812681,
-				"rowTransitions": -3.217888286,
-				"columnTransitions": -9.348695305,
-				"holes": -7.899265427,
-				"cumulativeWells": -3.385597224,
-				"holeDepth": 0
 			}
 		}
 	]

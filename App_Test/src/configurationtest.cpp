@@ -92,13 +92,22 @@ namespace app {
 			document["ai2"] = "Default";
 			document["ai3"] = "Default";
 			document["ai4"] = "Default";
-			document["ais"] = nlohmann::json::array({{
-				{"name", "Careful"},
-				{"weights", {
-					{"landingHeight", 0}, {"erodedPieces", 0}, {"rowTransitions", 0},
-					{"columnTransitions", 0}, {"holes", -1}, {"cumulativeWells", 0}, {"holeDepth", 0},
-				}},
-			}});
+			document["ais"] = nlohmann::json::array({
+				{
+					{"name", "Default"},
+					{"weights", {
+						{"landingHeight", -4.5}, {"erodedPieces", 3.4}, {"rowTransitions", -3.2},
+						{"columnTransitions", -9.3}, {"holes", -7.9}, {"cumulativeWells", -3.4}, {"holeDepth", 0},
+					}},
+				},
+				{
+					{"name", "Careful"},
+					{"weights", {
+						{"landingHeight", 0}, {"erodedPieces", 0}, {"rowTransitions", 0},
+						{"columnTransitions", 0}, {"holes", -1}, {"cumulativeWells", 0}, {"holeDepth", 0},
+					}},
+				},
+			});
 			return document;
 		}
 
@@ -522,6 +531,17 @@ namespace app {
 		invalid.audioAssets.ui.click.clear();
 		EXPECT_FALSE(configuration_->persistEditableSettings(invalid));
 		invalid.audioAssets.ui.click = std::string{"bad\0path", 8};
+		EXPECT_FALSE(configuration_->persistEditableSettings(invalid));
+		EXPECT_EQ(configuration_->getEditableSettings(), original);
+	}
+
+	TEST_F(ConfigurationPersistenceTest, rejectsRemovingOrRenamingDefaultAi) {
+		auto original = configuration_->getEditableSettings();
+		auto invalid = original;
+		invalid.ais.erase(invalid.ais.begin());
+		EXPECT_FALSE(configuration_->persistEditableSettings(invalid));
+		invalid = original;
+		invalid.ais.front().name = "Renamed";
 		EXPECT_FALSE(configuration_->persistEditableSettings(invalid));
 		EXPECT_EQ(configuration_->getEditableSettings(), original);
 	}

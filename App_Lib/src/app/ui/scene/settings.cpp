@@ -104,7 +104,6 @@ namespace app::ui::scene {
 						ImGui::SetItemDefaultFocus();
 					}
 				};
-				drawOption("Default");
 				for (const auto& definition : definitions) {
 					drawOption(definition.name);
 				}
@@ -138,7 +137,7 @@ namespace app::ui::scene {
 		try {
 			committed_ = Configuration::getInstance().getEditableSettings();
 			for (auto& name : committed_.activeAiNames) {
-				bool exists = name == "Default" || std::ranges::find(committed_.ais, name, &Configuration::AiDefinition::name) != committed_.ais.end();
+				bool exists = std::ranges::find(committed_.ais, name, &Configuration::AiDefinition::name) != committed_.ais.end();
 				if (!exists) {
 					name = "Default";
 				}
@@ -278,7 +277,9 @@ namespace app::ui::scene {
 			ImGui::PushFont(Configuration::getInstance().getImGuiSemiBoldFont(), 0.f);
 			ImGui::SeparatorText(definition.name.empty() ? "Unnamed AI" : definition.name.c_str());
 			ImGui::PopFont();
-			ImGui::InputText("Name", &definition.name);
+			if (index != 0) {
+				ImGui::InputText("Name", &definition.name);
+			}
 			constexpr float weightStep = 0.1f;
 			if (ImGui::BeginTable("Weights", 3, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings)) {
 				auto inputWeight = [&](const char* label, float& value) {
@@ -299,13 +300,16 @@ namespace app::ui::scene {
 				ImGui::EndTable();
 			}
 			bool inUse = std::ranges::find(draft_.activeAiNames, definition.name) != draft_.activeAiNames.end();
-			ImGui::BeginDisabled(inUse);
+			ImGui::BeginDisabled(index == 0 || inUse);
 			if (ImGui::MediumButton("Delete")) {
 				draft_.ais.erase(draft_.ais.begin() + index);
 				--index;
 			}
 			ImGui::EndDisabled();
-			if (inUse) {
+			if (index == 0) {
+				ImGui::SameLine();
+				ImGui::SecondaryText("The default AI cannot be renamed or deleted.");
+			} else if (inUse) {
 				ImGui::SameLine();
 				ImGui::SecondaryText("Remap active AI slots before deleting.");
 			}

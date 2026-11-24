@@ -1142,12 +1142,7 @@ namespace app {
 		return impl_->jsonObject["ai3"].get<std::string>();
 	}
 	std::vector<Configuration::Ai> Configuration::getAiVector() const {
-		std::vector<Configuration::Ai> ais = impl_->jsonObject["ais"].get<std::vector<Configuration::Ai>>();
-		ais.push_back(Configuration::Ai{
-			.name = "Default",
-			.ai = {}
-		});
-		return ais;
+		return impl_->jsonObject["ais"].get<std::vector<Configuration::Ai>>();
 	}
 
 	bool Configuration::isFullscreenOnDoubleClick() const {
@@ -1234,13 +1229,16 @@ namespace app {
 			return std::unexpected{"Asset paths cannot be empty."};
 		}
 
-		std::unordered_set<std::string> aiNames{"Default"};
+		if (candidate.ais.empty() || candidate.ais.front().name != "Default") {
+			return std::unexpected{"The first AI must be named 'Default'."};
+		}
+		std::unordered_set<std::string> aiNames;
 		for (const auto& definition : candidate.ais) {
 			if (definition.name.empty()) {
 				return std::unexpected{"AI names cannot be empty."};
 			}
 			if (!aiNames.insert(definition.name).second) {
-				return std::unexpected{"AI names must be unique and 'Default' is reserved."};
+				return std::unexpected{"AI names must be unique."};
 			}
 			const auto& weights = definition.weights;
 			const std::array values{
@@ -1253,7 +1251,7 @@ namespace app {
 		}
 		for (const auto& activeName : candidate.activeAiNames) {
 			if (!aiNames.contains(activeName)) {
-				return std::unexpected{"Every active AI must reference Default or a custom AI."};
+				return std::unexpected{"Every active AI must reference a configured AI."};
 			}
 		}
 		return {};
