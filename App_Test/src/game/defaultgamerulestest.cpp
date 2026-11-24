@@ -20,6 +20,7 @@ namespace app::game {
 
 			auto player = createAiPlayer(
 				tetris::Ai{},
+				AiMovementStyle::Human,
 				playerData,
 				tetris::TetrisBoard{
 					board,

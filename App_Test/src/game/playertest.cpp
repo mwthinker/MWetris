@@ -104,7 +104,7 @@ namespace app::game {
 	TEST(PlayerTest, aiAndRemotePlayersHaveNoRuntimeControls) {
 		auto device = std::make_shared<Device>(
 			"Test Device", "test-device", DeviceKind::Gamepad, DeviceColors[0]);
-		auto ai = createAiPlayer(tetris::Ai{});
+		auto ai = createAiPlayer(tetris::Ai{}, AiMovementStyle::Human);
 		auto remote = createRemotePlayer();
 
 		for (const auto& player : {ai, remote}) {
@@ -115,14 +115,14 @@ namespace app::game {
 		}
 	}
 
-	TEST(PlayerTest, aiPressTransitionsUseQueuedCommandDispatch) {
+	TEST(PlayerTest, blitzAiUsesQueuedHardDropDispatch) {
 		// Given
-		auto player = createAiPlayer(tetris::Ai{});
+		auto player = createAiPlayer(tetris::Ai{}, AiMovementStyle::Blitz);
 		player->setGravity(1000.0);
-		int softDrops = 0;
+		int hardDrops = 0;
 		mw::signals::ScopedConnection connection = player->playerBoardUpdate.connect([&](const PlayerBoardEvent& event) {
-			if (const auto* move = std::get_if<UpdateMove>(&event); move && move->move == tetris::Move::Down) {
-				++softDrops;
+			if (const auto* move = std::get_if<UpdateMove>(&event); move && move->move == tetris::Move::DownGround) {
+				++hardDrops;
 			}
 		});
 
@@ -132,7 +132,7 @@ namespace app::game {
 		}
 
 		// Then
-		EXPECT_GT(softDrops, 0);
+		EXPECT_GT(hardDrops, 1);
 	}
 
 	TEST(PlayerTest, aiExecutesEveryRotationNeededForTargetPlacement) {
@@ -181,6 +181,7 @@ namespace app::game {
 		const tetris::Block current{*currentType, TetrisWidth / 2 - 1, 0};
 		auto player = createAiPlayer(
 			ai,
+			AiMovementStyle::Blitz,
 			DefaultPlayerData{},
 			tetris::TetrisBoard{{}, TetrisWidth, TetrisHeight, current, *nextType});
 		int rotations = 0;

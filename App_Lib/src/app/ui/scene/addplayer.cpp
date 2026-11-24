@@ -60,11 +60,6 @@ namespace app::ui::scene {
 		, aisCombo_{allAis_} {
 
 		connections_ += deviceManager->deviceConnected.connect(this, &AddPlayer::deviceConnected);
-
-		auto ais = Configuration::getInstance().getAiVector();
-		for (auto& ai : ais) {
-			allAis_.emplace_back(ai.name, ai.ai);
-		}
 	}
 
 	void AddPlayer::deviceConnected(game::DevicePtr device) {
@@ -105,6 +100,18 @@ namespace app::ui::scene {
 					if (aisCombo_.imGuiCombo("##Value")) {
 						auto selected = aisCombo_.getSelected();
 						selected.name = playerName_;
+						selected.movementStyle = aiMovementStyle_;
+						player_ = selected;
+					}
+				});
+				ImGui::FormRow("Playing style", [&]() {
+					const char* movementStyles[] = {"Human", "Blitz"};
+					int selectedStyle = aiMovementStyle_ == game::AiMovementStyle::Human ? 0 : 1;
+					if (ImGui::Combo("##Value", &selectedStyle, movementStyles, std::size(movementStyles))) {
+						aiMovementStyle_ = selectedStyle == 0 ? game::AiMovementStyle::Human : game::AiMovementStyle::Blitz;
+						auto selected = aisCombo_.getSelected();
+						selected.name = playerName_;
+						selected.movementStyle = aiMovementStyle_;
 						player_ = selected;
 					}
 				});
@@ -117,6 +124,14 @@ namespace app::ui::scene {
 
 		ImGui::AlignNextItemRight(100.f);
 		if (ImGui::ConfirmationButton("Add", {100.f, 0.f})) {
+			if (playerTypesCombo_.getSelected().player == Player::Human) {
+				player_ = game::Human{playerName_, selectedDevice_};
+			} else {
+				auto selected = aisCombo_.getSelected();
+				selected.name = playerName_;
+				selected.movementStyle = aiMovementStyle_;
+				player_ = selected;
+			}
 			addCallback_(*this);
 			ImGui::CloseCurrentPopup();
 		}
@@ -131,16 +146,22 @@ namespace app::ui::scene {
 		}
 		playerName_ = fmt::format("Player {}", data_.index + 1);
 		allDevices_ = getAvailableDevices(deviceManager_->getAllDevicesAvailable(), data_.usedDevices);
+		allAis_.clear();
+		for (auto& ai : Configuration::getInstance().getAiVector()) {
+			allAis_.emplace_back(ai.name, ai.ai, game::AiMovementStyle::Human);
+		}
 
 		playerTypesCombo_ = ImGui::ComboVector<PlayerType>{getPlayerTypes(allDevices_.empty())};
 		selectedDevice_ = allDevices_.empty() ? nullptr : allDevices_.front();
 		aisCombo_ = ImGui::ComboVector<game::Ai>{allAis_};
+		aiMovementStyle_ = game::AiMovementStyle::Human;
 
 		if (allDevices_.size() > 0) {
 			player_ = game::Human{playerName_, selectedDevice_};
 		} else if (allAis_.size() > 0) {
 			auto selected = aisCombo_.getSelected();
 			selected.name = playerName_;
+			selected.movementStyle = aiMovementStyle_;
 			player_ = selected;
 		}
 	}

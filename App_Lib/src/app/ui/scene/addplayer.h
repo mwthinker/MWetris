@@ -47,7 +47,7 @@ namespace app::ui::scene {
 		void switchedTo(const SceneData& sceneData) override;
 
 		ImVec2 getSize() const override {
-			return {520.f, 240.f};
+			return {520.f, 280.f};
 		}
 	
 	private:
@@ -86,6 +86,7 @@ namespace app::ui::scene {
 		ImGui::ComboVector<GameMode> gameModesCombo_;
 		ImGui::ComboVector<PlayerType> playerTypesCombo_;
 		game::DevicePtr selectedDevice_;
+		game::AiMovementStyle aiMovementStyle_ = game::AiMovementStyle::Human;
 		ImGui::ComboVector<game::Ai> aisCombo_;
 
 		mw::signals::ScopedConnections connections_;

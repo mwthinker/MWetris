@@ -131,6 +131,7 @@ namespace app::cnetwork {
 		std::vector<NetworkSlot> networkSlots_;
 		std::map<int, game::DevicePtr> deviceBySlotIndex_;
 		std::map<int, tetris::Ai> aiBySlotIndex_;
+		std::map<int, game::AiMovementStyle> aiMovementStyleBySlotIndex_;
 
 		mw::signals::ScopedConnections connections_;
 

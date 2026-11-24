@@ -2,6 +2,7 @@
 #define APP_GAME_PLAYER_H
 
 #include "computer.h"
+#include "aimovementstyle.h"
 #include "tetrisboardcontroller.h"
 #include "device.h"
 #include "playerboardevent.h"
@@ -33,7 +34,7 @@ namespace app::game {
 
 	class TetrisBoardMoveController;
 	
-	PlayerPtr createAiPlayer(const tetris::Ai& ai, const PlayerData& playerData = DefaultPlayerData{}, tetris::TetrisBoard&& tetrisBoard = tetris::TetrisBoard{game::TetrisWidth, game::TetrisHeight, tetris::BlockType::L, tetris::BlockType::L});
+	PlayerPtr createAiPlayer(const tetris::Ai& ai, AiMovementStyle movementStyle, const PlayerData& playerData = DefaultPlayerData{}, tetris::TetrisBoard&& tetrisBoard = tetris::TetrisBoard{game::TetrisWidth, game::TetrisHeight, tetris::BlockType::L, tetris::BlockType::L});
 	
 	PlayerPtr createHumanPlayer(DevicePtr device, std::shared_ptr<ControlProfiles> controlProfiles, const PlayerData& playerData = DefaultPlayerData{}, tetris::TetrisBoard&& tetrisBoard = tetris::TetrisBoard{game::TetrisWidth, game::TetrisHeight, tetris::BlockType::L, tetris::BlockType::L});
 

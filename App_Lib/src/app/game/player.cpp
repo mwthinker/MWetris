@@ -181,12 +181,15 @@ namespace app::game {
 
 	class AiMoveController : public TetrisBoardMoveController {
 	public:
-		AiMoveController(const tetris::Ai& ai)
-			: computer_{ai} {
+		AiMoveController(const tetris::Ai& ai, AiMovementStyle movementStyle)
+			: computer_{ai, movementStyle} {
 		}
 
 		void updateMove(tetris::TetrisBoard& tetrisBoard, double deltaTime, PlayerBoardEventInvoker& invoker) override {
-			const auto input = computer_.getInput();
+			for (const auto action : computer_.takeBlitzActions()) {
+				(void)tetrisBoardController_.enqueue(InputCommand{action, 0});
+			}
+			const auto input = computer_.update(tetrisBoard, deltaTime);
 			enqueuePressTransitions(previousInput_, input);
 			previousInput_ = input;
 			tetrisBoardController_.update(tetrisBoard, input, deltaTime, [&](const PlayerBoardEvent& playerBoardEvent) {
@@ -239,8 +242,8 @@ namespace app::game {
 		return player;
 	}
 
-	PlayerPtr createAiPlayer(const tetris::Ai& ai, const PlayerData& playerData, tetris::TetrisBoard&& tetrisBoard) {
-		auto moveController = std::make_unique<AiMoveController>(ai);
+	PlayerPtr createAiPlayer(const tetris::Ai& ai, AiMovementStyle movementStyle, const PlayerData& playerData, tetris::TetrisBoard&& tetrisBoard) {
+		auto moveController = std::make_unique<AiMoveController>(ai, movementStyle);
 		auto player = std::make_shared<Player>(Player::Type::Ai, std::move(moveController), std::move(tetrisBoard));
 		player->updatePlayerData(playerData);
 		return player;

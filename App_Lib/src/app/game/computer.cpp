@@ -2,71 +2,133 @@
 
 #include <tetris/tetrisboard.h>
 
-#include <string>
-#include <vector>
-
 namespace app::game {
 
-	namespace {
+	Computer::Computer(const tetris::Ai& ai, AiMovementStyle movementStyle)
+		: ai_{ai}
+		, movementStyle_{movementStyle} {
+	}
 
-		// Calculate and return the best input to achieve the current state.
-		Input calculateInput(tetris::Ai::State state) {
-			Input next = {};
-
-			// Determine target key states
-			bool wantRotate = state.rotationLeft > 0;
-			bool wantLeft = state.left > 0;
-			bool wantRight = state.left < 0;
-			bool wantDown = state.left == 0 && state.rotationLeft == 0;
-
-			next.rotate = wantRotate;
-			next.left = wantLeft;
-			next.right = wantRight;
-			next.down = wantDown;
-
-			// Keep downGround unchanged for now (or add logic if needed)
-			next.downGround = false;
-			
-			return next;
+	Input Computer::update(const tetris::TetrisBoard& board, double deltaTime) {
+		if (movementStyle_ == AiMovementStyle::Human) {
+			return updateHumanInput(board, deltaTime);
 		}
-
+		return {};
 	}
 
-	Computer::Computer(const tetris::Ai& ai)
-		: ai_{ai} {
-	}
-
-	Input Computer::getInput() const {
-		return input_;
+	std::vector<InputAction> Computer::takeBlitzActions() {
+		std::vector<InputAction> actions;
+		actions.swap(blitzActions_);
+		return actions;
 	}
 
 	void Computer::onGameboardEvent(const tetris::TetrisBoard& board, tetris::BoardEvent event, int value) {
 		if (event == tetris::BoardEvent::CurrentBlockUpdated) {
 			state_ = ai_.calculateBestState(board, 1);
-			block_ = board.getBlock();
+			if (movementStyle_ == AiMovementStyle::Human) {
+				startHumanMove(board);
+			} else {
+				prepareBlitzMove();
+			}
 		}
-
-		if (isHorizontalMoveDone(board)) {
-			state_.left = 0;
-		}
-
-		if (isRotationDone(board)) {
-			state_.rotationLeft = 0;
-		}
-
-		input_ = calculateInput(state_);
 	}
 
-	bool Computer::isHorizontalMoveDone(const tetris::TetrisBoard& board) const {
-		auto current = board.getBlock();
-		auto currentSq = current.getRotationSquare();
-		auto sq = block_.getRotationSquare();
-		return state_.left == sq.column - currentSq.column;
+	void Computer::prepareBlitzMove() {
+		blitzActions_.clear();
+		for (int rotation = 0; rotation < state_.rotationLeft; ++rotation) {
+			blitzActions_.push_back(InputAction::Rotate);
+		}
+		for (int step = 0; step < state_.left; ++step) {
+			blitzActions_.push_back(InputAction::Left);
+		}
+		for (int step = 0; step < -state_.left; ++step) {
+			blitzActions_.push_back(InputAction::Right);
+		}
+		blitzActions_.push_back(InputAction::HardDrop);
 	}
 
-	bool Computer::isRotationDone(const tetris::TetrisBoard& board) const {
-		auto current = board.getBlock();
-		return state_.rotationLeft == current.getCurrentRotation() - block_.getCurrentRotation();
+	Input Computer::updateHumanInput(const tetris::TetrisBoard& board, double deltaTime) {
+		if (!hasTarget_) {
+			return {};
+		}
+		if (releaseInput_) {
+			releaseInput_ = false;
+			return {};
+		}
+
+		actionDelay_ -= deltaTime;
+		if (actionDelay_ > 0.0) {
+			return {};
+		}
+
+		const auto& block = board.getBlock();
+		const bool rotationDone = block.getCurrentRotation() == targetRotation_;
+		const int currentColumn = block.getRotationSquare().column;
+		const bool horizontalDone = currentColumn == targetColumn_;
+		Input next{};
+
+		if (!rotationDone || !horizontalDone) {
+			bool rotate = !rotationDone;
+			if (!rotationDone && !horizontalDone) {
+				rotate = random_.generateBool();
+				if (!rotate) {
+					auto candidate = block;
+					if (currentColumn > targetColumn_) {
+						candidate.moveLeft();
+					} else {
+						candidate.moveRight();
+					}
+					bool rotationPathIsClear = !board.collision(candidate);
+					for (int rotation = 0; rotationPathIsClear && candidate.getCurrentRotation() != targetRotation_ && rotation <= candidate.getNumberOfRotations(); ++rotation) {
+						candidate.rotateLeft();
+						rotationPathIsClear = !board.collision(candidate);
+					}
+					rotate = !rotationPathIsClear || candidate.getCurrentRotation() != targetRotation_;
+				}
+			}
+			if (rotate) {
+				next.rotate = true;
+			} else if (currentColumn > targetColumn_) {
+				next.left = true;
+			} else {
+				next.right = true;
+			}
+		} else if (dropMode_ == DropMode::Hard || (dropMode_ == DropMode::SoftThenHard && softDropMovesRemaining_ <= 0)) {
+			next.downGround = true;
+			hasTarget_ = false;
+		} else {
+			next.down = true;
+			if (dropMode_ == DropMode::SoftThenHard) {
+				--softDropMovesRemaining_;
+			}
+		}
+
+		releaseInput_ = true;
+		actionDelay_ = random_.generateDouble(0.03, 0.10);
+		return next;
+	}
+
+	void Computer::startHumanMove(const tetris::TetrisBoard& board) {
+		const auto& current = board.getBlock();
+		auto target = current;
+		for (int rotation = 0; rotation < state_.rotationLeft; ++rotation) {
+			target.rotateLeft();
+		}
+		targetColumn_ = target.getRotationSquare().column - state_.left;
+		targetRotation_ = target.getCurrentRotation();
+
+		const int dropChoice = random_.generateInt(0, 99);
+		if (dropChoice < 70) {
+			dropMode_ = DropMode::Hard;
+		} else if (dropChoice < 90) {
+			dropMode_ = DropMode::SoftThenHard;
+			softDropMovesRemaining_ = random_.generateInt(2, 6);
+		} else {
+			dropMode_ = DropMode::Soft;
+		}
+		actionDelay_ = random_.generateDouble(0.06, 0.18);
+		hasTarget_ = true;
+		releaseInput_ = false;
 	}
 
 }

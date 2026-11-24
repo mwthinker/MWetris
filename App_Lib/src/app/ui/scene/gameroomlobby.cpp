@@ -30,7 +30,7 @@ namespace app::ui::scene {
 				if (auto human = std::get_if<game::Human>(&playerSlot)) {
 					players.push_back(game::createHumanPlayer(human->device, controlProfiles));
 				} else if (auto ai = std::get_if<game::Ai>(&playerSlot)) {
-					players.push_back(game::createAiPlayer(ai->ai));
+					players.push_back(game::createAiPlayer(ai->ai, ai->movementStyle));
 				}
 			}
 			return players;

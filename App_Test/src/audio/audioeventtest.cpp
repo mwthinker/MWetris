@@ -58,7 +58,7 @@ namespace app::audio {
 			.holes = -1.f,
 			.cumulativeWells = 0.f,
 			.holeDepth = 0.f,
-		}});
+		}}, game::AiMovementStyle::Human);
 		auto remote = game::createRemotePlayer();
 		game::TetrisBoardEvent event{tetris::BoardEvent::PlayerMovedBlock, 0};
 

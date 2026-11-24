@@ -2,6 +2,7 @@
 #define APP_GAME_HUMANAI_H
 
 #include "device.h"
+#include "aimovementstyle.h"
 
 #include <tetris/ai.h>
 
@@ -18,6 +19,7 @@ namespace app::game {
 	struct Ai {
 		std::string name;
 		tetris::Ai ai;
+		AiMovementStyle movementStyle = AiMovementStyle::Human;
 	};
 
 	struct Remote {

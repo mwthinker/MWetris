@@ -16,6 +16,10 @@ namespace tetris {
 			return std::uniform_int_distribution<int>{min, max}(engine_);
 		}
 
+		bool generateBool() const {
+			return std::bernoulli_distribution{0.5}(engine_);
+		}
+
 		float generateFloat(float min, float max) const {
 			return std::uniform_real_distribution<float>{min, max}(engine_);
 		}

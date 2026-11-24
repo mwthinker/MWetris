@@ -2,12 +2,15 @@
 #define APP_GAME_COMPUTER_H
 
 #include "input.h"
+#include "aimovementstyle.h"
 
 #include <tetris/ai.h>
 #include <tetris/block.h>
+#include <tetris/random.h>
 #include <tetris/tetrisboard.h>
 
 #include <memory>
+#include <vector>
 
 namespace app::game {
 
@@ -16,20 +19,35 @@ namespace app::game {
 
 	class Computer {
 	public:
-		explicit Computer(const tetris::Ai& ai);
+		Computer(const tetris::Ai& ai, AiMovementStyle movementStyle);
 
-		Input getInput() const;
+		Input update(const tetris::TetrisBoard& board, double deltaTime);
+		std::vector<InputAction> takeBlitzActions();
 
 		void onGameboardEvent(const tetris::TetrisBoard& board, tetris::BoardEvent, int value);
 
 	private:
-		bool isHorizontalMoveDone(const tetris::TetrisBoard& board) const;
-		bool isRotationDone(const tetris::TetrisBoard& board) const;
+		Input updateHumanInput(const tetris::TetrisBoard& board, double deltaTime);
+		void startHumanMove(const tetris::TetrisBoard& board);
+		void prepareBlitzMove();
 
-		Input input_{};
 		tetris::Ai::State state_{};
-		tetris::Block block_;
 		tetris::Ai ai_;
+		AiMovementStyle movementStyle_;
+		tetris::Random random_;
+		std::vector<InputAction> blitzActions_;
+		double actionDelay_ = 0.0;
+		bool hasTarget_ = false;
+		bool releaseInput_ = false;
+		int targetColumn_ = 0;
+		int targetRotation_ = 0;
+		enum class DropMode {
+			Hard,
+			SoftThenHard,
+			Soft
+		};
+		DropMode dropMode_ = DropMode::Hard;
+		int softDropMovesRemaining_ = 0;
 	};
 
 }

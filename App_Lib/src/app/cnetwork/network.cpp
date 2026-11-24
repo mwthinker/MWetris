@@ -191,6 +191,7 @@ namespace app::cnetwork {
 			tpPlayerSlot->set_slot_type(tp_c2s::PlayerSlot_SlotType_AI);
 			tpPlayerSlot->set_name(ai->name);
 			aiBySlotIndex_[index] = ai->ai;
+			aiMovementStyleBySlotIndex_[index] = ai->movementStyle;
 			send(wrapperToServer_);
 		} else if (std::get_if<game::OpenSlot>(&playerSlot)) {
 			tpPlayerSlot->set_slot_type(tp_c2s::PlayerSlot_SlotType_OPEN_SLOT);
@@ -319,6 +320,7 @@ namespace app::cnetwork {
 		network->gameRoomId_ = network::GameRoomId{}; // Room destroyed.
 		network->networkSlots_.clear();
 		network->aiBySlotIndex_.clear();
+		network->aiMovementStyleBySlotIndex_.clear();
 		network->connections_.clear();
 		network->players_.clear();
 	}
@@ -483,7 +485,7 @@ namespace app::cnetwork {
 		} else if (auto ai = std::get_if<game::Ai>(&networkSlot.playerSlot); ai) {
 			networkPlayer = players_.emplace_back(
 				NetworkPlayer{
-					.player = game::createAiPlayer(ai->ai, playerData, std::move(tetrisBoard)),
+					.player = game::createAiPlayer(ai->ai, ai->movementStyle, playerData, std::move(tetrisBoard)),
 					.playerId = tpPlayer.player_id(),
 					.clientId = clientId_
 				}
@@ -606,6 +608,7 @@ namespace app::cnetwork {
 				human->device = deviceBySlotIndex_[i];
 			} else if (auto ai = std::get_if<game::Ai>(&networkSlots_[i].playerSlot); ai) {
 				ai->ai = aiBySlotIndex_[i];
+				ai->movementStyle = aiMovementStyleBySlotIndex_[i];
 			}
 		}
 	}
