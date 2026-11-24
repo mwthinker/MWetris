@@ -235,7 +235,6 @@ namespace app::ui {
 		style.Colors[ImGuiCol_CheckMark] = configuration.getChecboxCheckColor();
 		style.Colors[ImGuiCol_SliderGrab] = sliderGrab;
 		style.Colors[ImGuiCol_SliderGrabActive] = sliderGrabActive;
-		style.FrameBorderSize = 1.f;
 	}
 
 	game::DevicePtr TetrisWindow::getSinglePlayerDevice() const {
