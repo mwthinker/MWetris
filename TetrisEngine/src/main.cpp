@@ -153,7 +153,7 @@ void printBoard(const TetrisBoard& board) {
 			}
 
 			if (BlockType::Empty == squares[row * columns + column]) {
-				fmt::print("|");
+				fmt::print(" |");
 			} else {
 				fmt::print("X|");
 			}
@@ -167,15 +167,20 @@ void printBoard(const TetrisBoard& board) {
 	fmt::println("-\n");
 }
 
+void printAiWeights(const AiWeights& weights) {
+	fmt::println(
+		"AI weights: landingHeight={} erodedPieces={} rowTransitions={} columnTransitions={} "
+		"holes={} cumulativeWells={} holeDepth={}",
+		weights.landingHeight, weights.erodedPieces, weights.rowTransitions, weights.columnTransitions,
+		weights.holes, weights.cumulativeWells, weights.holeDepth);
+}
+
 void printGameResult(const Tetris& tetris, const Flags& flags, const std::chrono::duration<double>& gameTime) {
 	std::queue<std::string> outputOrder = flags.outputOrder_;
 	
 	if (flags.play_) {
 		printBoard(tetris.tetrisBoard);
-		const auto& weights = flags.ai_.getWeights();
-		fmt::println("AI weights: {}, {}, {}, {}, {}, {}, {}",
-			weights.landingHeight, weights.erodedPieces, weights.rowTransitions, weights.columnTransitions,
-			weights.holes, weights.cumulativeWells, weights.holeDepth);
+		printAiWeights(flags.ai_.getWeights());
 		fmt::println("Turns: {}", tetris.turns);
 		fmt::println("Time in seconds: {:.{}f}", gameTime.count(), 2);
 	}
@@ -240,10 +245,7 @@ void runGame(Tetris& tetris) {
 		auto state = ai.calculateBestState(tetrisBoard, flags.depth_);
 
 		if (flags.play_) {
-			const auto& weights = ai.getWeights();
-			fmt::println("AI weights: {}, {}, {}, {}, {}, {}, {}",
-				weights.landingHeight, weights.erodedPieces, weights.rowTransitions, weights.columnTransitions,
-				weights.holes, weights.cumulativeWells, weights.holeDepth);
+			printAiWeights(ai.getWeights());
 			fmt::println("Turns: {}", tetris.turns);
 			playBoard = tetrisBoard;
 		}

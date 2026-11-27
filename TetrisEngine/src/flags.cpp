@@ -133,6 +133,7 @@ File data contains block numbers 0..6 for I, J, L, O, S, T, Z.
 Examples:
   TetrisEngine --play --delay 250
   TetrisEngine --ai landingHeight=-1 holes=-1
+  TetrisEngine --play --ai landingHeight=-4.500158825 erodedPieces=3.41812681 rowTransitions=-3.217888286 columnTransitions=-9.348695305 holes=-7.899265427 cumulativeWells=-3.385597224 holeDepth=0
   TetrisEngine --output time --output cleared-rows-4)");
 
 	try {
