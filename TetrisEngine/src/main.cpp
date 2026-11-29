@@ -61,25 +61,26 @@ struct Tetris {
 		, flags{flags}
 		, infile{infile} {
 	}
+
+	void updateNextBlock() {
+		if (flags.useRandomFile_) {
+			try {
+				tetrisBoard.setNextBlock(readBlockType(infile));
+			} catch (const std::ifstream::failure& error) {
+				fmt::println(stderr, "Failed to read {}", flags.randomFilePath_);
+				if (flags.verbose_) {
+					fmt::println(stderr, "{}", error.what());
+				}
+				std::exit(1);
+			}
+		} else {
+			tetrisBoard.setNextBlock(randomBlockType());
+		}
+	}
 	
 	void operator()(BoardEvent gameEvent, int value) {
 		switch (gameEvent) {
 			case tetris::BoardEvent::BlockLocked:
-				if (flags.useRandomFile_) {
-					try {
-						BlockType blockType = readBlockType(infile);
-						tetrisBoard.setNextBlock(blockType);
-					} catch (const std::ifstream::failure& e) {
-
-						fmt::println(stderr, "Failed to read {}", flags.randomFilePath_);
-						if (flags.verbose_) {
-							fmt::println(stderr, "{}", e.what());
-						}
-						std::exit(1);
-					}
-				} else {
-					tetrisBoard.setNextBlock(randomBlockType());
-				}
 				switch (value) {
 					case 1:
 						++clearedOneRows;
@@ -97,6 +98,7 @@ struct Tetris {
 				break;
 			case tetris::BoardEvent::CurrentBlockUpdated:
 				++turns;
+				updateNextBlock();
 				break;
 			case tetris::BoardEvent::PlayerMovedBlock:
 				break;
@@ -125,6 +127,10 @@ struct Tetris {
 	int clearedTwoRows{};
 	int clearedThreeRows{};
 	int clearedFourRows{};
+
+	int getClearedRows() const {
+		return clearedOneRows + clearedTwoRows * 2 + clearedThreeRows * 3 + clearedFourRows * 4;
+	}
 };
 
 void printBoard(const TetrisBoard& board) {
@@ -205,7 +211,7 @@ void printGameResult(const Tetris& tetris, const Flags& flags, const std::chrono
 			if (flags.verbose_) {
 				fmt::print("cleared-rows = ");
 			}
-			fmt::print("{}\t", tetris.clearedOneRows + tetris.clearedTwoRows * 2 + tetris.clearedThreeRows * 3 + tetris.clearedFourRows * 4);
+			fmt::print("{}\t", tetris.getClearedRows());
 		} else if (flag == "cleared-rows-1") {
 			if (flags.verbose_) {
 				fmt::print("cleared-rows-1 = ");
@@ -241,7 +247,9 @@ void runGame(Tetris& tetris) {
 
 	Ai ai = flags.ai_;
 	TetrisBoard playBoard{tetrisBoard};
-	while (!tetrisBoard.isGameOver() && tetris.turns < flags.maxNbrBlocks_) {
+	while (!tetrisBoard.isGameOver()
+		&& tetris.turns < flags.maxNbrBlocks_
+		&& tetris.getClearedRows() < flags.maxClearedRows_) {
 		auto state = ai.calculateBestState(tetrisBoard, flags.depth_);
 
 		if (flags.play_) {

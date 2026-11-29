@@ -45,6 +45,7 @@ TEST(FlagsTest, defaultsAreAppliedWhenNoArgumentsAreProvided) {
 	EXPECT_EQ(std::chrono::milliseconds{0}, flags.delay_);
 	EXPECT_EQ(1, flags.depth_);
 	EXPECT_EQ(std::numeric_limits<int>::max(), flags.maxNbrBlocks_);
+	EXPECT_EQ(std::numeric_limits<int>::max(), flags.maxClearedRows_);
 	EXPECT_EQ(10, flags.width_);
 	EXPECT_EQ(24, flags.height_);
 	EXPECT_FALSE(flags.verbose_);
@@ -60,6 +61,7 @@ TEST(FlagsTest, valuesAreParsedFromArguments) {
 		"--delay", "25",
 		"--depth", "2",
 		"--max-nbr-blocks", "100",
+		"--max-cleared-rows", "290",
 		"--file-data", "blocks.txt",
 		"--board-size", "12", "30",
 		"--verbose",
@@ -73,6 +75,7 @@ TEST(FlagsTest, valuesAreParsedFromArguments) {
 	EXPECT_EQ(std::chrono::milliseconds{25}, flags.delay_);
 	EXPECT_EQ(2, flags.depth_);
 	EXPECT_EQ(100, flags.maxNbrBlocks_);
+	EXPECT_EQ(290, flags.maxClearedRows_);
 	EXPECT_EQ("blocks.txt", flags.randomFilePath_);
 	EXPECT_TRUE(flags.useRandomFile_);
 	EXPECT_EQ(12, flags.width_);
@@ -166,6 +169,14 @@ TEST(FlagsTest, negativeDelayIsRejected) {
 TEST(FlagsTest, negativeMaximumTurnsIsRejected) {
 	// Given
 	const auto arguments = {"TetrisEngine", "--max-nbr-blocks", "-1"};
+
+	// When / Then
+	EXPECT_THROW(parseFlags(arguments), std::runtime_error);
+}
+
+TEST(FlagsTest, negativeMaximumClearedRowsIsRejected) {
+	// Given
+	const auto arguments = {"TetrisEngine", "--max-cleared-rows", "-1"};
 
 	// When / Then
 	EXPECT_THROW(parseFlags(arguments), std::runtime_error);

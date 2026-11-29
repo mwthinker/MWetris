@@ -15,6 +15,7 @@ public:
 	Flags(const int argc, const char* const argv[]);
 
 	int maxNbrBlocks_ = std::numeric_limits<int>::max();
+	int maxClearedRows_ = std::numeric_limits<int>::max();
 	tetris::Ai ai_;
 	std::string randomFilePath_;
 	std::queue<std::string> outputOrder_;

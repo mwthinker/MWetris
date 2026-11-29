@@ -101,6 +101,10 @@ Flags::Flags(const int argc, const char* const argv[])
 		.help("Maximum number of turns")
 		.nargs(1)
 		.scan<'i', int>();
+	program.add_argument("-r", "--max-cleared-rows")
+		.help("Stop after clearing at least this many rows")
+		.nargs(1)
+		.scan<'i', int>();
 	program.add_argument("-f", "--file-data")
 		.help("Read random block data from a file");
 	program.add_argument("-s", "--board-size")
@@ -158,6 +162,12 @@ Examples:
 			maxNbrBlocks_ = program.get<int>("--max-nbr-blocks");
 			if (maxNbrBlocks_ < 0) {
 				throw std::runtime_error{"Maximum number of turns must be non-negative"};
+			}
+		}
+		if (program.is_used("--max-cleared-rows")) {
+			maxClearedRows_ = program.get<int>("--max-cleared-rows");
+			if (maxClearedRows_ < 0) {
+				throw std::runtime_error{"Maximum cleared rows must be non-negative"};
 			}
 		}
 
