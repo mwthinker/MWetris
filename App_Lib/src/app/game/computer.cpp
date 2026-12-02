@@ -4,9 +4,10 @@
 
 namespace app::game {
 
-	Computer::Computer(const tetris::Ai& ai, AiMovementStyle movementStyle)
+	Computer::Computer(const tetris::Ai& ai, AiMovementStyle movementStyle, int depth)
 		: ai_{ai}
-		, movementStyle_{movementStyle} {
+		, movementStyle_{movementStyle}
+		, depth_{depth} {
 	}
 
 	Input Computer::update(const tetris::TetrisBoard& board, double deltaTime) {
@@ -39,7 +40,7 @@ namespace app::game {
 	}
 
 	void Computer::startMove(const tetris::TetrisBoard& board) {
-		state_ = ai_.calculateBestState(board, 1);
+		state_ = ai_.calculateBestState(board, depth_);
 		moveInitialized_ = true;
 		if (movementStyle_ == AiMovementStyle::Human) {
 			startHumanMove(board);

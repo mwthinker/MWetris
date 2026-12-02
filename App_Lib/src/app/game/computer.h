@@ -19,7 +19,7 @@ namespace app::game {
 
 	class Computer {
 	public:
-		Computer(const tetris::Ai& ai, AiMovementStyle movementStyle);
+		Computer(const tetris::Ai& ai, AiMovementStyle movementStyle, int depth);
 
 		Input update(const tetris::TetrisBoard& board, double deltaTime);
 		std::vector<InputAction> takeBlitzActions();
@@ -36,6 +36,7 @@ namespace app::game {
 		tetris::Ai::State state_{};
 		tetris::Ai ai_;
 		AiMovementStyle movementStyle_;
+		int depth_;
 		tetris::Random random_;
 		std::vector<InputAction> blitzActions_;
 		bool moveInitialized_ = false;

@@ -132,6 +132,7 @@ namespace app::cnetwork {
 		std::map<int, game::DevicePtr> deviceBySlotIndex_;
 		std::map<int, tetris::Ai> aiBySlotIndex_;
 		std::map<int, game::AiMovementStyle> aiMovementStyleBySlotIndex_;
+		std::map<int, int> aiDepthBySlotIndex_;
 
 		mw::signals::ScopedConnections connections_;
 

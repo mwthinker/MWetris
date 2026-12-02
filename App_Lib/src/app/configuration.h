@@ -38,6 +38,7 @@ namespace app {
 		struct Ai {
 			std::string name;
 			tetris::Ai ai;
+			int depth = 1;
 		};
 
 		struct Network {
@@ -160,6 +161,7 @@ namespace app {
 		struct AiDefinition {
 			std::string name;
 			tetris::AiWeights weights;
+			int depth = 1;
 
 			bool operator==(const AiDefinition&) const = default;
 		};

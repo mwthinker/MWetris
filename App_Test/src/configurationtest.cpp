@@ -485,6 +485,7 @@ namespace app {
 				.cumulativeWells = 0.f,
 				.holeDepth = 0.f,
 			},
+			.depth = 2,
 		});
 		settings.audio.masterVolume = 0.45f;
 		settings.audio.musicEnabled = false;
@@ -515,18 +516,30 @@ namespace app {
 		EXPECT_TRUE(persistedWeights.contains("tetrisReadyCells"));
 		EXPECT_TRUE(persistedWeights.contains("wellObstructions"));
 		EXPECT_TRUE(persistedWeights.contains("topOutRisk"));
+		EXPECT_EQ(persisted.at("ais").at(2).at("depth"), 2);
 	}
 
 	TEST_F(ConfigurationPersistenceTest, legacyAiWeightsDefaultTetrisFeaturesToZero) {
 		const auto settings = configuration_->getEditableSettings();
 		const auto& weights = settings.ais.front().weights;
 
+		EXPECT_EQ(settings.ais.front().depth, 1);
 		EXPECT_FLOAT_EQ(0.f, weights.fourLineClear);
 		EXPECT_FLOAT_EQ(0.f, weights.nonTetrisClear);
 		EXPECT_FLOAT_EQ(0.f, weights.tetrisWellDepth);
 		EXPECT_FLOAT_EQ(0.f, weights.tetrisReadyCells);
 		EXPECT_FLOAT_EQ(0.f, weights.wellObstructions);
 		EXPECT_FLOAT_EQ(0.f, weights.topOutRisk);
+	}
+
+	TEST_F(ConfigurationPersistenceTest, rejectsInvalidAiSearchDepth) {
+		auto settings = configuration_->getEditableSettings();
+		settings.ais.front().depth = 3;
+
+		auto result = configuration_->persistEditableSettings(settings);
+
+		ASSERT_FALSE(result);
+		EXPECT_NE(result.error().find("search depth"), std::string::npos);
 	}
 
 	TEST_F(ConfigurationPersistenceTest, legacyConfigurationUsesAudioDefaults) {

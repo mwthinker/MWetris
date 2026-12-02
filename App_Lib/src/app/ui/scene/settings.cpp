@@ -281,6 +281,29 @@ namespace app::ui::scene {
 			}
 			constexpr float weightStep = 0.1f;
 			ImGui::BeginDisabled(index == 0);
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted("Search depth");
+			ImGui::SameLine();
+			ImGui::PushID("Search depth");
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {2.f * ImGui::GetUiScale(), ImGui::GetStyle().ItemSpacing.y});
+			auto depthButton = [&](int depth) {
+				const bool selected = definition.depth == depth;
+				if (selected) {
+					ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+					ImGui::PushStyleColor(ImGuiCol_Text, theme::Success.toImU32());
+				}
+				if (ImGui::Button(std::to_string(depth).c_str(), {40.f * ImGui::GetUiScale(), 0.f})) {
+					definition.depth = depth;
+				}
+				if (selected) {
+					ImGui::PopStyleColor(2);
+				}
+			};
+			depthButton(1);
+			ImGui::SameLine();
+			depthButton(2);
+			ImGui::PopStyleVar();
+			ImGui::PopID();
 			if (ImGui::BeginTable("Weights", 3, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings)) {
 				auto inputWeight = [&](const char* label, float& value) {
 					ImGui::TableNextColumn();
@@ -353,6 +376,7 @@ namespace app::ui::scene {
 					.cumulativeWells = 0.f,
 					.holeDepth = 0.f,
 				},
+				.depth = 1,
 			});
 			aiBaselines_.push_back(std::nullopt);
 		}

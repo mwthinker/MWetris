@@ -181,8 +181,8 @@ namespace app::game {
 
 	class AiMoveController : public TetrisBoardMoveController {
 	public:
-		AiMoveController(const tetris::Ai& ai, AiMovementStyle movementStyle)
-			: computer_{ai, movementStyle} {
+		AiMoveController(const tetris::Ai& ai, AiMovementStyle movementStyle, int depth)
+			: computer_{ai, movementStyle, depth} {
 		}
 
 		void updateMove(tetris::TetrisBoard& tetrisBoard, double deltaTime, PlayerBoardEventInvoker& invoker) override {
@@ -243,8 +243,8 @@ namespace app::game {
 		return player;
 	}
 
-	PlayerPtr createAiPlayer(const tetris::Ai& ai, AiMovementStyle movementStyle, const PlayerData& playerData, tetris::TetrisBoard&& tetrisBoard) {
-		auto moveController = std::make_unique<AiMoveController>(ai, movementStyle);
+	PlayerPtr createAiPlayer(const tetris::Ai& ai, AiMovementStyle movementStyle, int depth, const PlayerData& playerData, tetris::TetrisBoard&& tetrisBoard) {
+		auto moveController = std::make_unique<AiMoveController>(ai, movementStyle, depth);
 		auto player = std::make_shared<Player>(Player::Type::Ai, std::move(moveController), std::move(tetrisBoard));
 		player->updatePlayerData(playerData);
 		return player;

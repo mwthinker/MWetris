@@ -20,6 +20,7 @@ namespace app::game {
 		std::string name;
 		tetris::Ai ai;
 		AiMovementStyle movementStyle = AiMovementStyle::Human;
+		int depth = 1;
 	};
 
 	struct Remote {

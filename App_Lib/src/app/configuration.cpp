@@ -97,6 +97,7 @@ namespace app {
 		ai = Configuration::Ai{
 			.name = name,
 			.ai = tetris::Ai{weights},
+			.depth = j.value("depth", 1),
 		};
 	}
 
@@ -395,6 +396,7 @@ namespace {
 				settings.ais.push_back({
 					.name = definition.at("name").get<std::string>(),
 					.weights = aiWeightsFromJson(definition.at("weights")),
+					.depth = definition.value("depth", 1),
 				});
 			}
 			settings.board.colorScheme = Configuration::detectColorScheme(settings.board);
@@ -490,6 +492,7 @@ namespace {
 				document["ais"].push_back({
 					{"name", definition.name},
 					{"weights", aiWeightsToJson(definition.weights)},
+					{"depth", definition.depth},
 				});
 			}
 		}
@@ -1251,6 +1254,9 @@ namespace app {
 			}
 			if (!aiNames.insert(definition.name).second) {
 				return std::unexpected{"AI names must be unique."};
+			}
+			if (definition.depth < 1 || definition.depth > 2) {
+				return std::unexpected{"AI search depth must be 1 or 2."};
 			}
 			const auto& weights = definition.weights;
 			const std::array values{

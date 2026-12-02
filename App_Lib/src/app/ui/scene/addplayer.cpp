@@ -148,7 +148,7 @@ namespace app::ui::scene {
 		allDevices_ = getAvailableDevices(deviceManager_->getAllDevicesAvailable(), data_.usedDevices);
 		allAis_.clear();
 		for (auto& ai : Configuration::getInstance().getAiVector()) {
-			allAis_.emplace_back(ai.name, ai.ai, game::AiMovementStyle::Human);
+			allAis_.emplace_back(ai.name, ai.ai, game::AiMovementStyle::Human, ai.depth);
 		}
 
 		playerTypesCombo_ = ImGui::ComboVector<PlayerType>{getPlayerTypes(allDevices_.empty())};

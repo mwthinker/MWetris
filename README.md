@@ -36,9 +36,9 @@ Start the game and print each move by the ai with 500 ms delay.
 TetrisEngine --delay 500
 ```
 
-Simulate a ai game using a custom value function and showing the end result:
+Simulate an AI game using custom named weights. Unspecified weights are zero:
 ```
-TetrisEngine -a "-2*rowHoles - 5*columnHoles - 1*rowSumHeight / (1 + rowHoles) - 2*blockMeanHeight"
+TetrisEngine --ai landingHeight=-1 rowTransitions=-2 columnTransitions=-5 holes=-8
 ```
 
 ## Run docker for server
@@ -74,7 +74,7 @@ docker compose up -d
 - [x] Make the network code compilable without graphic (make it possible to compile in raspberry pi).
 - [ ] Add github action to add git tag version and create releases for windows and linux.
 - [ ] Overuse of std::varient and to big objects (e.g. > 250 byte size). Maybe use shared_ptr or minimize the size of the objects.
-- [ ] Maybe remove Calculator dependency in TetrisEngine and use a more simple way and faster way to calculate the value function.
+- [x] Replace the Calculator dependency with simpler and faster numeric AI weights.
 
 ## License
 The project is under the MIT license (see LICENSE).

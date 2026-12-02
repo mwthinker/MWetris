@@ -180,6 +180,7 @@
 	"ais": [
 		{
 			"name": "Default",
+			"depth": 1,
 			"weights": {
 				"landingHeight": -4.500158825,
 				"erodedPieces": 3.41812681,
@@ -198,6 +199,7 @@
 		},
 		{
 			"name": "Casual",
+			"depth": 1,
 			"weights": {
 				"landingHeight": -0.4,
 				"erodedPieces": 0,
@@ -216,6 +218,7 @@
 		},
 		{
 			"name": "Tetris",
+			"depth": 2,
 			"weights": {
 				"landingHeight": -9.0283509,
 				"erodedPieces": 0,

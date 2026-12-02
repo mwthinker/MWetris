@@ -6,6 +6,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <optional>
+
 namespace app::game {
 
 	namespace {
@@ -181,6 +184,7 @@ namespace app::game {
 		auto player = createAiPlayer(
 			ai,
 			AiMovementStyle::Blitz,
+			1,
 			DefaultPlayerData{},
 			std::move(*selectedBoard));
 		int rotations = 0;
@@ -199,6 +203,77 @@ namespace app::game {
 
 		// Then
 		EXPECT_EQ(expectedRotations, rotations);
+	}
+
+	TEST(PlayerTest, aiUsesConfiguredSearchDepth) {
+		// Given
+		tetris::Ai ai{tetris::AiWeights{
+			.landingHeight = -9.0283509f,
+			.rowTransitions = -10.0274359f,
+			.columnTransitions = -20.f,
+			.holes = -20.f,
+			.cumulativeWells = 0.30675884f,
+			.nonTetrisClear = -15.8187891f,
+			.tetrisWellDepth = 0.868612966f,
+			.tetrisReadyCells = 8.f,
+			.wellObstructions = -16.8209823f,
+			.topOutRisk = -3.91938847f,
+		}};
+		constexpr tetris::BlockType blockTypes[]{
+			tetris::BlockType::I,
+			tetris::BlockType::J,
+			tetris::BlockType::L,
+			tetris::BlockType::O,
+			tetris::BlockType::S,
+			tetris::BlockType::T,
+			tetris::BlockType::Z,
+		};
+		std::optional<tetris::TetrisBoard> selectedBoard;
+		tetris::Ai::State expectedState;
+		for (const auto current : blockTypes) {
+			for (const auto next : blockTypes) {
+				const tetris::Block block{current, TetrisWidth / 2 - 1, 0};
+				tetris::TetrisBoard board{{}, TetrisWidth, TetrisHeight, block, next};
+				board.update(tetris::Move::DownGravity);
+				const auto depthOne = ai.calculateBestState(board, 1);
+				const auto depthTwo = ai.calculateBestState(board, 2);
+				if (depthOne.left != depthTwo.left || depthOne.rotationLeft != depthTwo.rotationLeft) {
+					selectedBoard = board;
+					expectedState = depthTwo;
+					break;
+				}
+			}
+			if (selectedBoard) {
+				break;
+			}
+		}
+		ASSERT_TRUE(selectedBoard);
+		auto player = createAiPlayer(
+			ai,
+			AiMovementStyle::Blitz,
+			2,
+			DefaultPlayerData{},
+			std::move(*selectedBoard));
+		int rotations = 0;
+		int movesLeft = 0;
+		int movesRight = 0;
+		mw::signals::ScopedConnection connection = player->playerBoardUpdate.connect([&](const PlayerBoardEvent& event) {
+			const auto* move = std::get_if<UpdateMove>(&event);
+			if (!move) {
+				return;
+			}
+			rotations += move->move == tetris::Move::RotateLeft;
+			movesLeft += move->move == tetris::Move::Left;
+			movesRight += move->move == tetris::Move::Right;
+		});
+
+		// When
+		player->update(0.0);
+
+		// Then
+		EXPECT_EQ(rotations, expectedState.rotationLeft);
+		EXPECT_EQ(movesLeft, std::max(expectedState.left, 0));
+		EXPECT_EQ(movesRight, std::max(-expectedState.left, 0));
 	}
 
 	TEST(PlayerTest, sharedProfileEditsUpdateTimingForEveryHuman) {
