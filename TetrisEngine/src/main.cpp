@@ -176,9 +176,12 @@ void printBoard(const TetrisBoard& board) {
 void printAiWeights(const AiWeights& weights) {
 	fmt::println(
 		"AI weights: landingHeight={} erodedPieces={} rowTransitions={} columnTransitions={} "
-		"holes={} cumulativeWells={} holeDepth={}",
+		"holes={} cumulativeWells={} holeDepth={} fourLineClear={} nonTetrisClear={} "
+		"tetrisWellDepth={} tetrisReadyCells={} wellObstructions={} topOutRisk={}",
 		weights.landingHeight, weights.erodedPieces, weights.rowTransitions, weights.columnTransitions,
-		weights.holes, weights.cumulativeWells, weights.holeDepth);
+		weights.holes, weights.cumulativeWells, weights.holeDepth, weights.fourLineClear,
+		weights.nonTetrisClear, weights.tetrisWellDepth, weights.tetrisReadyCells,
+		weights.wellObstructions, weights.topOutRisk);
 }
 
 void printGameResult(const Tetris& tetris, const Flags& flags, const std::chrono::duration<double>& gameTime) {

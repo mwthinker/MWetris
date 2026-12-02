@@ -110,6 +110,12 @@ TEST(FlagsTest, namedAiWeightsAreParsedAndUnspecifiedWeightsRemainZero) {
 		"landingHeight=-1.5",
 		"holes=-2",
 		"holeDepth=0.25",
+		"fourLineClear=10",
+		"nonTetrisClear=-3",
+		"tetrisWellDepth=2",
+		"tetrisReadyCells=0.5",
+		"wellObstructions=-4",
+		"topOutRisk=-6",
 	};
 
 	// When
@@ -124,6 +130,12 @@ TEST(FlagsTest, namedAiWeightsAreParsedAndUnspecifiedWeightsRemainZero) {
 	EXPECT_FLOAT_EQ(-2.f, weights.holes);
 	EXPECT_FLOAT_EQ(0.f, weights.cumulativeWells);
 	EXPECT_FLOAT_EQ(0.25f, weights.holeDepth);
+	EXPECT_FLOAT_EQ(10.f, weights.fourLineClear);
+	EXPECT_FLOAT_EQ(-3.f, weights.nonTetrisClear);
+	EXPECT_FLOAT_EQ(2.f, weights.tetrisWellDepth);
+	EXPECT_FLOAT_EQ(0.5f, weights.tetrisReadyCells);
+	EXPECT_FLOAT_EQ(-4.f, weights.wellObstructions);
+	EXPECT_FLOAT_EQ(-6.f, weights.topOutRisk);
 }
 
 TEST(FlagsTest, unknownArgumentIsRejected) {

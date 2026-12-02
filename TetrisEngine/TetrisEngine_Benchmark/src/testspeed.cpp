@@ -164,6 +164,10 @@ BENCHMARK_F(MyFixture, newAiFunctions)(benchmark::State& state) {
 		calculateCumulativeWells(board);
 		calculateHoleDepth(board);
 		calculateRowHoles(board);
+		calculateCompletedRows(board);
+		calculateTetrisWellFeatures(board, 0);
+		calculateTetrisWellFeatures(board, board.getColumns() - 1);
+		calculateTopOutRisk(board);
 	}
 }
 

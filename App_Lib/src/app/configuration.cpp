@@ -59,6 +59,12 @@ namespace {
 			.holes = document.at("holes").get<float>(),
 			.cumulativeWells = document.at("cumulativeWells").get<float>(),
 			.holeDepth = document.at("holeDepth").get<float>(),
+			.fourLineClear = document.value("fourLineClear", 0.f),
+			.nonTetrisClear = document.value("nonTetrisClear", 0.f),
+			.tetrisWellDepth = document.value("tetrisWellDepth", 0.f),
+			.tetrisReadyCells = document.value("tetrisReadyCells", 0.f),
+			.wellObstructions = document.value("wellObstructions", 0.f),
+			.topOutRisk = document.value("topOutRisk", 0.f),
 		};
 	}
 
@@ -71,6 +77,12 @@ namespace {
 			{"holes", weights.holes},
 			{"cumulativeWells", weights.cumulativeWells},
 			{"holeDepth", weights.holeDepth},
+			{"fourLineClear", weights.fourLineClear},
+			{"nonTetrisClear", weights.nonTetrisClear},
+			{"tetrisWellDepth", weights.tetrisWellDepth},
+			{"tetrisReadyCells", weights.tetrisReadyCells},
+			{"wellObstructions", weights.wellObstructions},
+			{"topOutRisk", weights.topOutRisk},
 		};
 	}
 
@@ -1243,7 +1255,9 @@ namespace app {
 			const auto& weights = definition.weights;
 			const std::array values{
 				weights.landingHeight, weights.erodedPieces, weights.rowTransitions, weights.columnTransitions,
-				weights.holes, weights.cumulativeWells, weights.holeDepth,
+				weights.holes, weights.cumulativeWells, weights.holeDepth, weights.fourLineClear,
+				weights.nonTetrisClear, weights.tetrisWellDepth, weights.tetrisReadyCells,
+				weights.wellObstructions, weights.topOutRisk,
 			};
 			if (std::ranges::any_of(values, [](float value) { return !std::isfinite(value); })) {
 				return std::unexpected{"AI weights must be finite numbers."};

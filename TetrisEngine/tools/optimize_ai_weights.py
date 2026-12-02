@@ -20,6 +20,12 @@ WEIGHT_NAMES = (
     "holes",
     "cumulativeWells",
     "holeDepth",
+    "fourLineClear",
+    "nonTetrisClear",
+    "tetrisWellDepth",
+    "tetrisReadyCells",
+    "wellObstructions",
+    "topOutRisk",
 )
 
 DEFAULT_WEIGHTS = (
@@ -29,6 +35,12 @@ DEFAULT_WEIGHTS = (
     -9.348695305,
     -7.899265427,
     -3.385597224,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
     0.0,
 )
 
@@ -43,6 +55,12 @@ WEIGHT_BOUNDS = (
     (-20.0, 0.0),
     (-12.0, 12.0),
     (-16.0, 0.0),
+    (0.0, 40.0),
+    (-20.0, 0.0),
+    (0.0, 20.0),
+    (0.0, 8.0),
+    (-20.0, 0.0),
+    (-20.0, 0.0),
 )
 
 

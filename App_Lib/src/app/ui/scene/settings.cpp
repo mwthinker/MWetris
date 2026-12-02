@@ -297,6 +297,12 @@ namespace app::ui::scene {
 				inputWeight("Holes", definition.weights.holes);
 				inputWeight("Cumulative wells", definition.weights.cumulativeWells);
 				inputWeight("Hole depth", definition.weights.holeDepth);
+				inputWeight("Four-line clear", definition.weights.fourLineClear);
+				inputWeight("Non-Tetris clear", definition.weights.nonTetrisClear);
+				inputWeight("Tetris well depth", definition.weights.tetrisWellDepth);
+				inputWeight("Tetris-ready cells", definition.weights.tetrisReadyCells);
+				inputWeight("Well obstructions", definition.weights.wellObstructions);
+				inputWeight("Top-out risk", definition.weights.topOutRisk);
 				ImGui::EndTable();
 			}
 			ImGui::EndDisabled();

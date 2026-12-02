@@ -17,6 +17,14 @@ namespace tetris {
 		int bumpiness;
 	};
 
+	struct TetrisWellFeatures {
+		int depth;
+		int readyCells;
+		int obstructions;
+
+		bool operator==(const TetrisWellFeatures&) const = default;
+	};
+
 	RowRoughness calculateRowRoughness(const TetrisBoard& board, int highestUsedRow);
 	ColumnRoughness calculateColumnHoles(const TetrisBoard& board, int highestUsedRow);
 	int calculateHighestUsedRow(const TetrisBoard& board);
@@ -30,6 +38,9 @@ namespace tetris {
 	int calculateCumulativeWells(const TetrisBoard& board);
 	int calculateHoleDepth(const TetrisBoard& board);
 	int calculateRowHoles(const TetrisBoard& board);
+	int calculateCompletedRows(const TetrisBoard& board);
+	TetrisWellFeatures calculateTetrisWellFeatures(const TetrisBoard& board, int wellColumn);
+	int calculateTopOutRisk(const TetrisBoard& board);
 
 	struct AiWeights {
 		float landingHeight;
@@ -39,6 +50,12 @@ namespace tetris {
 		float holes;
 		float cumulativeWells;
 		float holeDepth;
+		float fourLineClear;
+		float nonTetrisClear;
+		float tetrisWellDepth;
+		float tetrisReadyCells;
+		float wellObstructions;
+		float topOutRisk;
 
 		bool operator==(const AiWeights&) const = default;
 	};

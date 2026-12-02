@@ -187,7 +187,13 @@
 				"columnTransitions": -9.348695305,
 				"holes": -7.899265427,
 				"cumulativeWells": -3.385597224,
-				"holeDepth": 0
+				"holeDepth": 0,
+				"fourLineClear": 0,
+				"nonTetrisClear": 0,
+				"tetrisWellDepth": 0,
+				"tetrisReadyCells": 0,
+				"wellObstructions": 0,
+				"topOutRisk": 0
 			}
 		},
 		{
@@ -199,7 +205,31 @@
 				"columnTransitions": 0,
 				"holes": -1.1,
 				"cumulativeWells": -0.2,
-				"holeDepth": -0.8
+				"holeDepth": -0.8,
+				"fourLineClear": 0,
+				"nonTetrisClear": 0,
+				"tetrisWellDepth": 0,
+				"tetrisReadyCells": 0,
+				"wellObstructions": 0,
+				"topOutRisk": 0
+			}
+		},
+		{
+			"name": "Tetris",
+			"weights": {
+				"landingHeight": -9.0283509,
+				"erodedPieces": 0,
+				"rowTransitions": -10.0274359,
+				"columnTransitions": -20,
+				"holes": -20,
+				"cumulativeWells": 0.30675884,
+				"holeDepth": 0,
+				"fourLineClear": 0,
+				"nonTetrisClear": -15.8187891,
+				"tetrisWellDepth": 0.868612966,
+				"tetrisReadyCells": 8,
+				"wellObstructions": -16.8209823,
+				"topOutRisk": -3.91938847
 			}
 		}
 	]

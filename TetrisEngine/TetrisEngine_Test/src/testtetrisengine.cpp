@@ -130,6 +130,14 @@ namespace {
 		return board;
 	}
 
+	TetrisBoard clearTestBoard(int completedRows) {
+		std::string diagram;
+		for (int row = 0; row < 4; ++row) {
+			diagram += row < 4 - completedRows ? "_____\n" : "XXXX_\n";
+		}
+		return boardFromDiagram(diagram, 8, Block{BlockType::I, 4, 0});
+	}
+
 }
 
 class TetrisTest : public ::testing::Test {
@@ -358,6 +366,120 @@ TEST_F(TetrisTest, aiCalculatesBoardFeatures) {
 	EXPECT_EQ(8, calculateCumulativeWells(board));
 	EXPECT_EQ(62, calculateHoleDepth(board));
 	EXPECT_EQ(9, calculateRowHoles(board));
+}
+
+TEST_F(TetrisTest, tetrisWellFeaturesDescribeCleanLeftAndRightWells) {
+	const auto leftWell = boardFromDiagram(R"board(
+		_XXXXXXXXX
+		_XXXXXXXXX
+		_XXXXXXXXX
+		_XXXXXXXXX
+	)board");
+	const auto rightWell = boardFromDiagram(R"board(
+		XXXXXXXXX_
+		XXXXXXXXX_
+		XXXXXXXXX_
+		XXXXXXXXX_
+	)board");
+
+	EXPECT_EQ((TetrisWellFeatures{4, 36, 0}), calculateTetrisWellFeatures(leftWell, 0));
+	EXPECT_EQ((TetrisWellFeatures{4, 36, 0}), calculateTetrisWellFeatures(rightWell, 9));
+}
+
+TEST_F(TetrisTest, tetrisWellFeaturesCountObstructionsAndPartialPreparation) {
+	const auto board = boardFromDiagram(R"board(
+		_X_X_
+		XX___
+		_XXX_
+		_XXXX
+	)board");
+
+	EXPECT_EQ((TetrisWellFeatures{2, 10, 1}), calculateTetrisWellFeatures(board, 0));
+}
+
+TEST_F(TetrisTest, completedRowsDistinguishTetrisesFromNonTetrisClears) {
+	EXPECT_EQ(4, calculateCompletedRows(clearTestBoard(4)));
+	EXPECT_EQ(3, calculateCompletedRows(clearTestBoard(3)));
+	EXPECT_EQ(2, calculateCompletedRows(clearTestBoard(2)));
+	EXPECT_EQ(1, calculateCompletedRows(clearTestBoard(1)));
+	EXPECT_EQ(0, calculateCompletedRows(clearTestBoard(0)));
+}
+
+TEST_F(TetrisTest, topOutRiskCountsOccupiedCellsInTopFourRows) {
+	const auto board = boardFromDiagram(R"board(
+		X___X
+		_XX__
+		____X
+		_____
+		XXXXX
+		XXXXX
+	)board");
+
+	EXPECT_EQ(5, calculateTopOutRisk(board));
+}
+
+TEST_F(TetrisTest, tetrisClearWeightsApplyBeforeRowsAreRemoved) {
+	auto tetrisBoard = clearTestBoard(4);
+	Ai tetrisAi{AiWeights{.fourLineClear = 7.f}};
+	EXPECT_FLOAT_EQ(7.f, tetrisAi.moveBlockToGroundCalculateValue({}, tetrisBoard));
+
+	auto tripleBoard = clearTestBoard(3);
+	Ai nonTetrisAi{AiWeights{.nonTetrisClear = -2.f}};
+	EXPECT_FLOAT_EQ(-6.f, nonTetrisAi.moveBlockToGroundCalculateValue({}, tripleBoard));
+}
+
+TEST_F(TetrisTest, boardStateWeightsUseOneConsistentEdgeAfterLocking) {
+	auto board = boardFromDiagram(R"board(
+		__________
+		__________
+		_XXXXXXXX_
+		_XXXXXXXX_
+		_XXXXXXXX_
+		_XXXXXXXX_
+	)board", 10, Block{BlockType::O, 4, 6});
+	auto expectedBoard = board;
+	moveBlockToBeforeImpact({}, expectedBoard);
+	expectedBoard.update(Move::DownGravity);
+	const auto left = calculateTetrisWellFeatures(expectedBoard, 0);
+	const auto right = calculateTetrisWellFeatures(expectedBoard, 9);
+	const auto subtotal = [](const TetrisWellFeatures& features) {
+		return 2.f * features.depth + 3.f * features.readyCells - 5.f * features.obstructions;
+	};
+	const float expected = std::max(subtotal(left), subtotal(right))
+		- 4.f * calculateTopOutRisk(expectedBoard);
+	Ai ai{AiWeights{
+		.tetrisWellDepth = 2.f,
+		.tetrisReadyCells = 3.f,
+		.wellObstructions = -5.f,
+		.topOutRisk = -4.f,
+	}};
+
+	EXPECT_FLOAT_EQ(expected, ai.moveBlockToGroundCalculateValue({}, board));
+}
+
+TEST_F(TetrisTest, zeroTetrisFeatureWeightsPreserveExistingScore) {
+	auto board = createAiTestBoard();
+	Ai ai{AiWeights{
+		.landingHeight = 2.f,
+		.erodedPieces = 3.f,
+		.rowTransitions = -1.f,
+		.columnTransitions = -2.f,
+		.holes = -3.f,
+		.cumulativeWells = -4.f,
+		.holeDepth = -5.f,
+	}};
+	auto expectedBoard = board;
+	const float expected = 2.f * calculateBlockMeanHeight(expectedBoard.getBlock())
+		+ 3.f * calculateErodedPieces(expectedBoard);
+	expectedBoard.update(Move::DownGravity);
+	const float expectedAfterLock = expected
+		- calculateRowTransitions(expectedBoard)
+		- 2.f * calculateColumnTransitions(expectedBoard)
+		- 3.f * calculateNumberOfHoles(expectedBoard)
+		- 4.f * calculateCumulativeWells(expectedBoard)
+		- 5.f * calculateHoleDepth(expectedBoard);
+
+	EXPECT_FLOAT_EQ(expectedAfterLock, ai.moveBlockToGroundCalculateValue({}, board));
 }
 
 TEST_F(TetrisTest, transitionsCountBothSidesOfEmptyRegions) {

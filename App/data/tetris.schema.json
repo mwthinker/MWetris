@@ -51,7 +51,13 @@
 				"columnTransitions": { "type": "number" },
 				"holes": { "type": "number" },
 				"cumulativeWells": { "type": "number" },
-				"holeDepth": { "type": "number" }
+				"holeDepth": { "type": "number" },
+				"fourLineClear": { "type": "number" },
+				"nonTetrisClear": { "type": "number" },
+				"tetrisWellDepth": { "type": "number" },
+				"tetrisReadyCells": { "type": "number" },
+				"wellObstructions": { "type": "number" },
+				"topOutRisk": { "type": "number" }
 			},
 			"required": [
 				"landingHeight", "erodedPieces", "rowTransitions", "columnTransitions",

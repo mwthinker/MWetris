@@ -508,6 +508,25 @@ namespace app {
 		EXPECT_FLOAT_EQ(persisted.at("audio").at("masterVolume").get<float>(), 0.45f);
 		EXPECT_FALSE(persisted.at("audio").at("musicEnabled"));
 		EXPECT_EQ(persisted.at("audioAssets").at("game").at("move"), "custom/move.wav");
+		const auto& persistedWeights = persisted.at("ais").at(0).at("weights");
+		EXPECT_TRUE(persistedWeights.contains("fourLineClear"));
+		EXPECT_TRUE(persistedWeights.contains("nonTetrisClear"));
+		EXPECT_TRUE(persistedWeights.contains("tetrisWellDepth"));
+		EXPECT_TRUE(persistedWeights.contains("tetrisReadyCells"));
+		EXPECT_TRUE(persistedWeights.contains("wellObstructions"));
+		EXPECT_TRUE(persistedWeights.contains("topOutRisk"));
+	}
+
+	TEST_F(ConfigurationPersistenceTest, legacyAiWeightsDefaultTetrisFeaturesToZero) {
+		const auto settings = configuration_->getEditableSettings();
+		const auto& weights = settings.ais.front().weights;
+
+		EXPECT_FLOAT_EQ(0.f, weights.fourLineClear);
+		EXPECT_FLOAT_EQ(0.f, weights.nonTetrisClear);
+		EXPECT_FLOAT_EQ(0.f, weights.tetrisWellDepth);
+		EXPECT_FLOAT_EQ(0.f, weights.tetrisReadyCells);
+		EXPECT_FLOAT_EQ(0.f, weights.wellObstructions);
+		EXPECT_FLOAT_EQ(0.f, weights.topOutRisk);
 	}
 
 	TEST_F(ConfigurationPersistenceTest, legacyConfigurationUsesAudioDefaults) {

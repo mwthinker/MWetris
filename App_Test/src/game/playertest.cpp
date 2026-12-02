@@ -158,8 +158,7 @@ namespace app::game {
 			tetris::BlockType::T,
 			tetris::BlockType::Z,
 		};
-		std::optional<tetris::BlockType> currentType;
-		std::optional<tetris::BlockType> nextType;
+		std::optional<tetris::TetrisBoard> selectedBoard;
 		int expectedRotations = 0;
 		for (const auto current : blockTypes) {
 			for (const auto next : blockTypes) {
@@ -168,25 +167,22 @@ namespace app::game {
 				board.update(tetris::Move::DownGravity);
 				const auto state = ai.calculateBestState(board, 1);
 				if (state.rotationLeft >= 2 && state.rotationLeft <= 3) {
-					currentType = current;
-					nextType = next;
+					selectedBoard = board;
 					expectedRotations = state.rotationLeft;
 					break;
 				}
 			}
-			if (currentType) {
+			if (selectedBoard) {
 				break;
 			}
 		}
-		ASSERT_TRUE(currentType);
-		ASSERT_TRUE(nextType);
+		ASSERT_TRUE(selectedBoard);
 
-		const tetris::Block current{*currentType, TetrisWidth / 2 - 1, 0};
 		auto player = createAiPlayer(
 			ai,
 			AiMovementStyle::Blitz,
 			DefaultPlayerData{},
-			tetris::TetrisBoard{{}, TetrisWidth, TetrisHeight, current, *nextType});
+			std::move(*selectedBoard));
 		int rotations = 0;
 		mw::signals::ScopedConnection connection = player->playerBoardUpdate.connect([&](const PlayerBoardEvent& event) {
 			if (const auto* move = std::get_if<UpdateMove>(&event); move && move->move == tetris::Move::RotateLeft) {

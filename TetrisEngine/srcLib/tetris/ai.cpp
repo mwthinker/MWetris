@@ -280,6 +280,51 @@ namespace tetris {
 		return rows;
 	}
 
+	int calculateCompletedRows(const TetrisBoard& board) {
+		int completedRows = 0;
+		for (int row = 0; row < board.getRows(); ++row) {
+			int occupied = board.calculateSquaresFilled(row);
+			for (const auto& square : board.getBlock()) {
+				if (square.row == row) {
+					++occupied;
+				}
+			}
+			if (occupied == board.getColumns()) {
+				++completedRows;
+			}
+		}
+		return completedRows;
+	}
+
+	TetrisWellFeatures calculateTetrisWellFeatures(const TetrisBoard& board, int wellColumn) {
+		TetrisWellFeatures features{};
+		const int rows = std::min(4, board.getRows());
+		for (int row = 0; row < rows; ++row) {
+			const bool wellOccupied = board.getBlockType(wellColumn, row) != BlockType::Empty;
+			if (!wellOccupied && features.depth == row) {
+				++features.depth;
+			}
+			if (wellOccupied) {
+				++features.obstructions;
+			}
+			for (int column = 0; column < board.getColumns(); ++column) {
+				if (column != wellColumn && board.getBlockType(column, row) != BlockType::Empty) {
+					++features.readyCells;
+				}
+			}
+		}
+		return features;
+	}
+
+	int calculateTopOutRisk(const TetrisBoard& board) {
+		int occupied = 0;
+		const int firstRow = std::max(0, board.getRows() - 4);
+		for (int row = firstRow; row < board.getRows(); ++row) {
+			occupied += board.calculateSquaresFilled(row);
+		}
+		return occupied;
+	}
+
 	int calculateHighestUsedRow(const TetrisBoard& board) {
 		const auto& v = board.getBoardVector();
 		auto it = std::find_if(v.rbegin(), v.rend(), [](BlockType blockType) {
@@ -355,6 +400,13 @@ namespace tetris {
 		if (weights_.erodedPieces != 0.f) {
 			value += weights_.erodedPieces * static_cast<float>(calculateErodedPieces(board));
 		}
+		const int completedRows = calculateCompletedRows(board);
+		if (weights_.fourLineClear != 0.f && completedRows == 4) {
+			value += weights_.fourLineClear;
+		}
+		if (weights_.nonTetrisClear != 0.f && completedRows >= 1 && completedRows <= 3) {
+			value += weights_.nonTetrisClear * static_cast<float>(completedRows);
+		}
 		board.update(Move::DownGravity);
 		if (weights_.rowTransitions != 0.f) {
 			value += weights_.rowTransitions * static_cast<float>(calculateRowTransitions(board));
@@ -370,6 +422,18 @@ namespace tetris {
 		}
 		if (weights_.holeDepth != 0.f) {
 			value += weights_.holeDepth * static_cast<float>(calculateHoleDepth(board));
+		}
+		if (weights_.tetrisWellDepth != 0.f || weights_.tetrisReadyCells != 0.f || weights_.wellObstructions != 0.f) {
+			const auto calculateWellValue = [this, &board](int column) {
+				const auto features = calculateTetrisWellFeatures(board, column);
+				return weights_.tetrisWellDepth * static_cast<float>(features.depth)
+					+ weights_.tetrisReadyCells * static_cast<float>(features.readyCells)
+					+ weights_.wellObstructions * static_cast<float>(features.obstructions);
+			};
+			value += std::max(calculateWellValue(0), calculateWellValue(board.getColumns() - 1));
+		}
+		if (weights_.topOutRisk != 0.f) {
+			value += weights_.topOutRisk * static_cast<float>(calculateTopOutRisk(board));
 		}
 		return value;
 	}

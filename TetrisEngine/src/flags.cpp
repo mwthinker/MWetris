@@ -26,6 +26,12 @@ namespace {
 		std::string_view{"holes"},
 		std::string_view{"cumulativeWells"},
 		std::string_view{"holeDepth"},
+		std::string_view{"fourLineClear"},
+		std::string_view{"nonTetrisClear"},
+		std::string_view{"tetrisWellDepth"},
+		std::string_view{"tetrisReadyCells"},
+		std::string_view{"wellObstructions"},
+		std::string_view{"topOutRisk"},
 	};
 	
 	float extractArgumentFloat(const std::string& argument) {
@@ -53,8 +59,14 @@ namespace {
 			&weights.holes,
 			&weights.cumulativeWells,
 			&weights.holeDepth,
+			&weights.fourLineClear,
+			&weights.nonTetrisClear,
+			&weights.tetrisWellDepth,
+			&weights.tetrisReadyCells,
+			&weights.wellObstructions,
+			&weights.topOutRisk,
 		};
-		std::array<bool, 7> assigned{};
+		std::array<bool, AiWeightNames.size()> assigned{};
 
 		for (const std::string_view argument : arguments) {
 			const auto separator = argument.find('=');
@@ -130,7 +142,8 @@ Flags::Flags(const int argc, const char* const argv[])
 		.append();
 	program.add_epilog(R"(Available AI weights:
   landingHeight, erodedPieces, rowTransitions, columnTransitions,
-  holes, cumulativeWells, holeDepth
+  holes, cumulativeWells, holeDepth, fourLineClear, nonTetrisClear,
+  tetrisWellDepth, tetrisReadyCells, wellObstructions, topOutRisk
 
 File data contains block numbers 0..6 for I, J, L, O, S, T, Z.
 
