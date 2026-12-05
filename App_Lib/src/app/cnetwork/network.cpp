@@ -30,7 +30,9 @@ namespace app::cnetwork {
 						.startLevel = game::clampStartLevel(createGame.game_rules().default_game_rules().start_level())
 					};
 				} else if (createGame.game_rules().has_survival_game_rules()) {
-					gameRoomConfig = game::SurvivalGameRules::Config{};
+					gameRoomConfig = game::SurvivalGameRules::Config{
+						.startLevel = game::clampStartLevel(createGame.game_rules().survival_game_rules().start_level())
+					};
 				}
 			}
 			return gameRoomConfig;
@@ -45,7 +47,7 @@ namespace app::cnetwork {
 					tpGameRules.mutable_default_game_rules()->set_max_level(game::TetrisMaxLevel);
 				} else if constexpr (std::is_same_v<T, game::SurvivalGameRules::Config>) {
 					tpGameRules.mutable_survival_game_rules()->set_lines_per_level(10);
-					tpGameRules.mutable_survival_game_rules()->set_start_level(0);
+					tpGameRules.mutable_survival_game_rules()->set_start_level(game::clampStartLevel(config.startLevel));
 					tpGameRules.mutable_survival_game_rules()->set_max_level(game::TetrisMaxLevel);
 				} else {
 					static_assert(util::always_false_v<T>, "non-exhaustive visitor!");
@@ -522,8 +524,10 @@ namespace app::cnetwork {
 		fillSlotsWithDevicesAndAis();
 
 		const auto gameRulesConfig{createGameRulesConfig(createGame)};
-		int startLevel{0};
+		int startLevel = 0;
 		if (const auto* config = std::get_if<game::DefaultGameRules::Config>(&gameRulesConfig)) {
+			startLevel = config->startLevel;
+		} else if (const auto* config = std::get_if<game::SurvivalGameRules::Config>(&gameRulesConfig)) {
 			startLevel = config->startLevel;
 		}
 

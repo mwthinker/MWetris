@@ -231,10 +231,16 @@ namespace app::ui::scene {
 			ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
 			ImGui::PopStyleColor();
 			ImGui::SecondaryText("Outlast the other players.");
+			int* startLevel = nullptr;
 			if (auto* config = std::get_if<game::DefaultGameRules::Config>(&gameRulesConfig_)) {
+				startLevel = &config->startLevel;
+			} else if (auto* config = std::get_if<game::SurvivalGameRules::Config>(&gameRulesConfig_)) {
+				startLevel = &config->startLevel;
+			}
+			if (startLevel) {
 				ImGui::Spacing();
 				ImGui::SetNextItemWidth(220.f * scale);
-				ImGui::SliderInt("Starting level", &config->startLevel, 0, game::TetrisMaxLevel);
+				ImGui::SliderInt("Starting level", startLevel, 0, game::TetrisMaxLevel);
 			}
 
 		};

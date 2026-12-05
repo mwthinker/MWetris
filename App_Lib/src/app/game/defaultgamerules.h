@@ -183,7 +183,19 @@ namespace app::game {
 
 	class SurvivalGameRules : public GameRules {
 	public:
-		struct Config {};
+		struct Config {
+			int startLevel = 0;
+
+			bool operator==(const Config&) const = default;
+		};
+
+		SurvivalGameRules()
+			: SurvivalGameRules(Config{}) {}
+
+		explicit SurvivalGameRules(Config config)
+			: config_{config} {
+			config_.startLevel = clampStartLevel(config_.startLevel);
+		}
 
 		void createGame(const std::vector<PlayerPtr>& players) override {
 			connections_.clear();
@@ -193,6 +205,7 @@ namespace app::game {
 					.opponentRows = 0
 				});
 				info.player->updatePlayerData(info.data);
+				info.player->setGravity(calculateGravity(config_.startLevel));
 				connections_ += player->playerBoardUpdate.connect([this, index = players_.size() - 1](const PlayerBoardEvent& playerBoardEvent) {
 					if (index < 0 || index >= players_.size()) {
 						spdlog::error("[DefaultGameRules] Index {} is out of bounds", index);
@@ -213,6 +226,7 @@ namespace app::game {
 					.position = 0
 				};
 				info.player->updatePlayerData(info.data);
+				info.player->setGravity(calculateGravity(config_.startLevel));
 			}
 		}
 
@@ -232,7 +246,7 @@ namespace app::game {
 			for (auto& info : players_) {
 				if (info.player == fromPlayer) {
 					if (fromPlayer->isLocal()) {
-						fromPlayer->setGravity(calculateGravity(info.data.opponentRows));
+						fromPlayer->setGravity(calculateGravity(config_.startLevel + info.data.opponentRows));
 					}
 				} else if (info.player->isLocal()) {
 					info.data.opponentRows += nbr;
@@ -281,6 +295,7 @@ namespace app::game {
 
 		std::vector<Info> players_;
 		mw::signals::ScopedConnections connections_;
+		Config config_;
 	};
 
 	enum class GameRoomType {

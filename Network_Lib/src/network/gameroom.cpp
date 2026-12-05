@@ -265,6 +265,12 @@ namespace network {
 			rules->set_start_level(startLevel);
 			rules->set_lines_per_level(LinesPerLevel);
 			rules->set_max_level(MaxLevel);
+		} else if (gameRules_.has_survival_game_rules()) {
+			auto* rules = gameRules_.mutable_survival_game_rules();
+			startLevel = std::clamp(rules->start_level(), 0, MaxLevel);
+			rules->set_start_level(startLevel);
+			rules->set_lines_per_level(LinesPerLevel);
+			rules->set_max_level(MaxLevel);
 		}
 		createGame->mutable_game_rules()->CopyFrom(gameRules_);
 
