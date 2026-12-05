@@ -21,7 +21,9 @@
 - For nested namespaces, use the compact syntax `namespace a::b::c { … }`.
 - Prefer signed integers for values, counters, and arithmetic; use unsigned only for bit manipulation, intentional modular arithmetic, or API-required types (ES.101, ES.102).
 - Prefer keeping method parameters on the same line; wrap them only when needed for readability.
-- Use `std::move` when transferring ownership or when copying the object would be unnecessarily expensive. Do not use it mechanically or on `const` objects.
+- Prefer `const T&` parameters for setters and other non-hot-path functions when the function only copies the value.
+- Use pass-by-value plus `std::move` only when the function intentionally consumes a potentially expensive-to-copy argument and the move avoids a meaningful copy.
+- Do not use `std::move` mechanically, on `const` objects, or for small values.
 - Do not add or preserve production APIs solely for test convenience. Design production interfaces around valid application use cases and invariants; tests must use those interfaces or dedicated test fixtures and helpers.
 
 # Tests

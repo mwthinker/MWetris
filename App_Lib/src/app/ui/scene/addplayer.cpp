@@ -99,7 +99,7 @@ namespace app::ui::scene {
 				ImGui::FormRow("AI", [&]() {
 					if (aisCombo_.imGuiCombo("##Value")) {
 						auto selected = aisCombo_.getSelected();
-						selected.name = playerName_;
+						selected.name = fmt::format("AI - {}", selected.name);
 						selected.movementStyle = aiMovementStyle_;
 						player_ = selected;
 					}
@@ -110,15 +110,17 @@ namespace app::ui::scene {
 					if (ImGui::Combo("##Value", &selectedStyle, movementStyles, std::size(movementStyles))) {
 						aiMovementStyle_ = selectedStyle == 0 ? game::AiMovementStyle::Human : game::AiMovementStyle::Blitz;
 						auto selected = aisCombo_.getSelected();
-						selected.name = playerName_;
+						selected.name = fmt::format("AI - {}", selected.name);
 						selected.movementStyle = aiMovementStyle_;
 						player_ = selected;
 					}
 				});
 			}
-			ImGui::FormRow("Name", [&]() {
-				ImGui::InputText("##Value", &playerName_);
-			});
+			if (playerTypesCombo_.getSelected().player == Player::Human) {
+				ImGui::FormRow("Name", [&]() {
+					ImGui::InputText("##Value", &playerName_);
+				});
+			}
 		});
 		ImGui::EndModalBody();
 
@@ -128,7 +130,7 @@ namespace app::ui::scene {
 				player_ = game::Human{playerName_, selectedDevice_};
 			} else {
 				auto selected = aisCombo_.getSelected();
-				selected.name = playerName_;
+				selected.name = fmt::format("AI - {}", selected.name);
 				selected.movementStyle = aiMovementStyle_;
 				player_ = selected;
 			}
@@ -160,7 +162,7 @@ namespace app::ui::scene {
 			player_ = game::Human{playerName_, selectedDevice_};
 		} else if (allAis_.size() > 0) {
 			auto selected = aisCombo_.getSelected();
-			selected.name = playerName_;
+			selected.name = fmt::format("AI - {}", selected.name);
 			selected.movementStyle = aiMovementStyle_;
 			player_ = selected;
 		}

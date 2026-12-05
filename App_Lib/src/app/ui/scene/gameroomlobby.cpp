@@ -26,9 +26,13 @@ namespace app::ui::scene {
 			std::vector<game::PlayerPtr> players;
 			for (const auto& playerSlot : playerSlots) {
 				if (auto human = std::get_if<game::Human>(&playerSlot)) {
-					players.push_back(game::createHumanPlayer(human->device, controlProfiles));
+					auto player = game::createHumanPlayer(human->device, controlProfiles);
+					player->setName(human->name);
+					players.push_back(std::move(player));
 				} else if (auto ai = std::get_if<game::Ai>(&playerSlot)) {
-					players.push_back(game::createAiPlayer(ai->ai, ai->movementStyle, ai->depth));
+					auto player = game::createAiPlayer(ai->ai, ai->movementStyle, ai->depth);
+					player->setName(ai->name);
+					players.push_back(std::move(player));
 				}
 			}
 			return players;

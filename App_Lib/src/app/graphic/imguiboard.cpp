@@ -360,7 +360,11 @@ namespace app::graphic {
 			if (ImGui::BeginChild("Sidebar", {sidebarWidth, height_}, true,
 				ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
 				ImGui::PushFont(Configuration::getInstance().getImGuiSemiBoldFont(), 0.f);
-				ImGui::Text("Player %d", playerNumber_);
+				if (player_->getName().empty()) {
+					ImGui::Text("Player %d", playerNumber_);
+				} else {
+					ImGui::TextUnformatted(player_->getName().c_str());
+				}
 				ImGui::PopFont();
 				ImGui::Dummy({0.f, SidebarSectionSpacing});
 				ImGui::PushFont(Configuration::getInstance().getImGuiBoardRegularFont(), 0.f);
@@ -369,8 +373,6 @@ namespace app::graphic {
 				drawPreviewBlock(player_->getNextBlockType(), ImGui::GetContentRegionAvail().x);
 				ImGui::Dummy({0.f, SidebarSectionSpacing});
 
-				//ImGui::Text("%s:", player_->getName().c_str());
-				
 				std::visit([&](auto&& playerData) mutable {
 					using T = std::decay_t<decltype(playerData)>;
 					if constexpr (std::is_same_v<T, game::DefaultPlayerData>) {

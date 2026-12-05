@@ -504,6 +504,9 @@ namespace app::cnetwork {
 				}
 			);
 		}
+		if (networkPlayer.player) {
+			networkPlayer.player->setName(tpPlayer.name());
+		}
 		if (networkPlayer.player && networkPlayer.player->isLocal()) {
 			connections_ += networkPlayer.player->playerBoardUpdate.connect([this, index = players_.size() - 1](game::PlayerBoardEvent playerBoardEvent) {
 				if (index < 0 || index >= players_.size()) {

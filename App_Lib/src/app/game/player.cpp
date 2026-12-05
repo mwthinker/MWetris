@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <optional>
 #include <queue>
+#include <utility>
 
 namespace app::game {
 	namespace {
@@ -366,6 +367,14 @@ namespace app::game {
 
 	bool Player::isLocal() const {
 		return !isRemote();
+	}
+
+	const std::string& Player::getName() const {
+		return name_;
+	}
+
+	void Player::setName(const std::string& name) {
+		name_ = name;
 	}
 
 	DevicePtr Player::getDevice() const {

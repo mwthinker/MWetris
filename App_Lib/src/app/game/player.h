@@ -15,6 +15,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <variant>
 
 namespace app::game {
@@ -106,6 +107,9 @@ namespace app::game {
 
 		bool isLocal() const;
 
+		const std::string& getName() const;
+		void setName(const std::string& name);
+
 		DevicePtr getDevice() const;
 		bool setDevice(DevicePtr device);
 		std::optional<ProfileId> getProfileId() const;
@@ -129,6 +133,7 @@ namespace app::game {
 		std::vector<tetris::BlockType> externalRows_;
 		PlayerData playerData_;
 		Type type_;
+		std::string name_;
 	};
 
 }
