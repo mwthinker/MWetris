@@ -1,13 +1,13 @@
 {
   "default-registry": {
     "kind": "git",
-    "baseline": "4702e381dbbd9b54d3f7e1eb565cd8981c1814cd",
+    "baseline": "917aa2532a5b0cbdd369000f884c62a74c41b683",
     "repository": "https://github.com/microsoft/vcpkg"
   },
   "registries": [
     {
       "kind": "git",
-      "baseline": "88d2938c7960cb2749ea0ec1a7c8f69c92711885",
+      "baseline": "7c2d10bf3590e8bacddfbf3af50e9686c573925a",
       "repository": "https://github.com/mwthinker/mw-vcpkg-registry.git",
       "packages": [
         "cppsdl3", "signal"
