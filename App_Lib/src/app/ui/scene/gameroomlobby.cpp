@@ -223,10 +223,12 @@ namespace app::ui::scene {
 			if (ImGui::RadioButton("Classic", &rulesIndex, 0)) {
 				gameRulesConfig_ = game::DefaultGameRules::Config{};
 			}
+			ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
 			ImGui::SecondaryText("Clear lines and increase your score.");
 			if (ImGui::RadioButton("Survival", &rulesIndex, 1)) {
 				gameRulesConfig_ = game::SurvivalGameRules::Config{};
 			}
+			ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
 			ImGui::PopStyleColor();
 			ImGui::SecondaryText("Outlast the other players.");
 			if (auto* config = std::get_if<game::DefaultGameRules::Config>(&gameRulesConfig_)) {
