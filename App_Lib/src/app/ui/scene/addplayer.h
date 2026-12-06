@@ -28,6 +28,7 @@ namespace app::ui::scene {
 	struct AddPlayerData : public scene::SceneData {
 		int index;
 		std::vector<game::DevicePtr> usedDevices;
+		bool addAi = false;
 	};
 
 	class AddPlayer : public Scene {
@@ -51,23 +52,11 @@ namespace app::ui::scene {
 		}
 	
 	private:
-		enum class Player {
-			Human,
-			Ai
-		};
-
-		struct PlayerType {
-			Player player;
-			std::string name;
-		};
-
 		struct GameMode {
 			std::string name;
 		};
 
 		static const std::vector<GameMode>& getGameModes();
-
-		static const std::vector<PlayerType>& getPlayerTypes(bool onlyAi);
 
 		void deviceConnected(game::DevicePtr device);
 
@@ -84,7 +73,6 @@ namespace app::ui::scene {
 		game::PlayerSlot player_;
 		AddPlayerData data_{};
 		ImGui::ComboVector<GameMode> gameModesCombo_;
-		ImGui::ComboVector<PlayerType> playerTypesCombo_;
 		game::DevicePtr selectedDevice_;
 		game::AiMovementStyle aiMovementStyle_ = game::AiMovementStyle::Human;
 		ImGui::ComboVector<game::Ai> aisCombo_;

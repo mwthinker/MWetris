@@ -26,6 +26,8 @@ namespace app::ui::scene {
 			std::vector<game::PlayerPtr> players;
 			for (const auto& playerSlot : playerSlots) {
 				if (auto human = std::get_if<game::Human>(&playerSlot)) {
+					spdlog::debug("[GameRoomLobby] Creating human '{}' with device '{}'.",
+						human->name, human->device ? human->device->getName() : "<none>");
 					auto player = game::createHumanPlayer(human->device, controlProfiles);
 					player->setName(human->name);
 					players.push_back(std::move(player));
@@ -113,10 +115,10 @@ namespace app::ui::scene {
 		auto drawConnectedDevices = [&]() {
 			const auto& clients = tetrisController_->getGameRoomClients();
 			ImGui::PushFont(Configuration::getInstance().getImGuiMediumFont(), 0.f);
-			ImGui::TextUnformatted("Connected Devices");
+			ImGui::TextUnformatted("Players Online");
 			ImGui::PopFont();
 			if (clients.empty()) {
-				ImGui::SecondaryText("No devices connected");
+				ImGui::SecondaryText("No players connected");
 				return;
 			}
 			const float namesColumnX = ImGui::GetCursorPosX() + 140.f * scale;
@@ -137,8 +139,8 @@ namespace app::ui::scene {
 					}, playerSlots_[i]);
 				}
 
-				const bool thisDevice = client.clientId == tetrisController_->getGameRoomClientId();
-				ImGui::TextUnformatted(thisDevice ? "This device" : "Remote device");
+				const bool thisClient = client.clientId == tetrisController_->getGameRoomClientId();
+				ImGui::TextUnformatted(thisClient ? "You" : "Another player");
 				ImGui::SameLine(namesColumnX);
 				ImGui::SecondaryText(playerNames.empty() ? "Choosing players..." : playerNames.c_str());
 			}
@@ -156,16 +158,31 @@ namespace app::ui::scene {
 			if (ImGui::BeginTable("Player cards", columns, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
 				for (int i = 0; i < playerSlots_.size(); ++i) {
 					auto& playerSlot = playerSlots_[i];
+					const bool ownedByThisClient = !networkLobby
+						|| playerSlotClientIds_[i] == tetrisController_->getGameRoomClientId();
 					ImGui::TableNextColumn();
 					ImGui::PushID(i);
 					ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.f * scale, 10.f * scale});
-					if (ImGui::BeginChild("Player card", {0.f, 150.f * scale}, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-						ImGui::Text(compactCards ? "P%d" : "Player %d", i + 1);
+					if (ImGui::BeginChild("Player card", {0.f, 180.f * scale}, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+						bool hasPlayerName = false;
+						std::visit([&](const auto& slot) {
+							using T = std::decay_t<decltype(slot)>;
+							if constexpr (std::is_same_v<T, game::Human> || std::is_same_v<T, game::Ai> || std::is_same_v<T, game::Remote>) {
+								ImGui::TextUnformatted(slot.name.c_str());
+								hasPlayerName = true;
+							}
+						}, playerSlot);
+						if (!hasPlayerName) {
+							ImGui::Text(compactCards ? "P%d" : "Player %d", i + 1);
+						}
 						ImGui::Spacing();
 						std::visit([&](auto&& slot) {
 							using T = std::decay_t<decltype(slot)>;
 							if constexpr (std::is_same_v<T, game::Human>) {
-								ImGui::TextUnformatted(slot.name.c_str());
+								ImGui::SecondaryText(ownedByThisClient ? "Your player" : "Online player");
+								if (!ownedByThisClient) {
+									ImGui::SecondaryText("Managed by another player");
+								}
 								ImGui::PushFont(Configuration::getInstance().getImGuiRegularSmallFont(), 0.f);
 								ImGui::TextDisabled("Human -");
 								ImGui::SameLine();
@@ -175,35 +192,46 @@ namespace app::ui::scene {
 									ImGui::TextDisabled("No device");
 								}
 								ImGui::PopFont();
-								if (ImGui::MediumButton(compactCards ? "Remove##Human" : "Remove", {-1.f, 28.f * scale})) {
+								if (ownedByThisClient && ImGui::MediumButton(compactCards ? "Remove##Human" : "Remove", {-1.f, 28.f * scale})) {
 									playerSlot = game::OpenSlot{};
 									tetrisController_->setPlayerSlot(playerSlot, i);
 								}
 							} else if constexpr (std::is_same_v<T, game::Ai>) {
-								ImGui::TextUnformatted(slot.name.c_str());
-								ImGui::SecondaryText("Computer player");
-								if (ImGui::MediumButton(compactCards ? "Remove##Ai" : "Remove", {-1.f, 28.f * scale})) {
+								ImGui::SecondaryText(ownedByThisClient ? "Your player" : "Online computer");
+								if (ownedByThisClient) {
+									ImGui::SecondaryText(slot.movementStyle == game::AiMovementStyle::Blitz
+										? "Computer player - Blitz style"
+										: "Computer player - Human style");
+								} else {
+									ImGui::SecondaryText("Managed by another player");
+								}
+								if (ownedByThisClient && ImGui::MediumButton(compactCards ? "Remove##Ai" : "Remove", {-1.f, 28.f * scale})) {
 									playerSlot = game::OpenSlot{};
 									tetrisController_->setPlayerSlot(playerSlot, i);
 								}
 							} else if constexpr (std::is_same_v<T, game::Remote>) {
-								ImGui::TextUnformatted(slot.name.c_str());
-								ImGui::SecondaryText(slot.ai ? "Remote computer" : "Remote player");
-								if (ImGui::MediumButton(compactCards ? "Remove##Remote" : "Remove", {-1.f, 28.f * scale})) {
-									playerSlot = game::OpenSlot{};
-									tetrisController_->setPlayerSlot(playerSlot, i);
-								}
+								ImGui::SecondaryText(slot.ai ? "Online computer" : "Online player");
+								ImGui::SecondaryText("Managed by another player");
 							} else if constexpr (std::is_same_v<T, game::ClosedSlot>) {
 								ImGui::BeginDisabled();
 								ImGui::MediumButton("Closed", {-1.f, 65.f * scale});
 								ImGui::EndDisabled();
 							} else if constexpr (std::is_same_v<T, game::OpenSlot>) {
-								if (ImGui::MediumButton(compactCards ? "+ Add" : "+ Add Player", {-1.f, 65.f * scale})) {
+								auto openAddPlayer = [&](bool addAi) {
 									AddPlayerData data{};
 									data.index = i;
 									data.usedDevices = getUsedDevices(playerSlots_);
+									data.addAi = addAi;
 									addPlayer_->switchedTo(data);
 									openPopUp_ = true;
+								};
+								const float buttonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.f;
+								if (ImGui::MediumButton(compactCards ? "Human" : "Add Human", {buttonWidth, 65.f * scale})) {
+									openAddPlayer(false);
+								}
+								ImGui::SameLine();
+								if (ImGui::MediumButton(compactCards ? "AI" : "Add AI", {buttonWidth, 65.f * scale})) {
+									openAddPlayer(true);
 								}
 							} else {
 								static_assert(util::always_false_v<T>, "non-exhaustive visitor!");

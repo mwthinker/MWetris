@@ -299,6 +299,29 @@ namespace ImGui {
 			return activated;
 		}
 
+		bool noDeviceSelectable(bool selected) {
+			const auto position = ImGui::GetCursorScreenPos();
+			const auto height = ImGui::GetFrameHeight();
+			ImGui::PushID("NoDevice");
+			const bool activated = ImGui::Selectable("##Device", selected, 0, {0.f, height});
+			ImGui::PopID();
+
+			auto* defaultFont = app::Configuration::getInstance().getImGuiDefaultFont();
+			auto* textFont = ImGui::GetFont();
+			const auto fontSize = ImGui::GetFontSize();
+			const ImVec2 textPosition{
+				position.x + ImGui::GetStyle().FramePadding.x,
+				position.y + (height - fontSize) * 0.5f,
+			};
+			auto* drawList = ImGui::GetWindowDrawList();
+			drawList->AddText(defaultFont, fontSize, textPosition,
+				ImGui::GetColorU32(ImGuiCol_Text), ICON_FA_XMARK);
+			drawList->AddText(textFont, fontSize,
+				{textPosition.x + fontSize + deviceLabelSpacing(fontSize), textPosition.y},
+				ImGui::GetColorU32(ImGuiCol_Text), "No device");
+			return activated;
+		}
+
 		bool beginDeviceCombo(const char* label, const app::game::Device* device,
 			std::string_view suffix, const char* emptyPreview) {
 
@@ -331,15 +354,26 @@ namespace ImGui {
 	}
 
 	bool DeviceCombo(const char* label, std::span<const app::game::DevicePtr> devices,
-		app::game::DevicePtr& selectedDevice, const char* emptyPreview) {
+		app::game::DevicePtr& selectedDevice, const char* emptyPreview, bool selectFirstIfEmpty, bool allowNoDevice) {
 
 		bool changed = false;
-		if (!selectedDevice && !devices.empty()) {
+		if (selectFirstIfEmpty && !selectedDevice && !devices.empty()) {
 			selectedDevice = devices.front();
 			changed = true;
 		}
 		const auto suffix = selectedDevice && !selectedDevice->isConnected() ? " (disconnected)" : "";
-		if (beginDeviceCombo(label, selectedDevice.get(), suffix, emptyPreview)) {
+		const char* preview = allowNoDevice && !selectedDevice ? "No device" : emptyPreview;
+		if (beginDeviceCombo(label, selectedDevice.get(), suffix, preview)) {
+			if (allowNoDevice) {
+				const bool selected = !selectedDevice;
+				if (noDeviceSelectable(selected)) {
+					selectedDevice.reset();
+					changed = true;
+				}
+				if (selected) {
+					ImGui::SetItemDefaultFocus();
+				}
+			}
 			for (const auto& device : devices) {
 				const bool selected = selectedDevice && selectedDevice->getGuid() == device->getGuid();
 				if (deviceSelectable(*device, selected)) {

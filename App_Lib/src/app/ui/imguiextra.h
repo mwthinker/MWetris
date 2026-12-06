@@ -43,7 +43,8 @@ namespace ImGui {
 	void SecondaryText(const char* format, ...);
 	void DeviceLabel(const app::game::Device& device, bool disabled = false);
 	bool DeviceCombo(const char* label, std::span<const app::game::DevicePtr> devices,
-		app::game::DevicePtr& selectedDevice, const char* emptyPreview = "No connected devices");
+		app::game::DevicePtr& selectedDevice, const char* emptyPreview = "No connected devices",
+		bool selectFirstIfEmpty = true, bool allowNoDevice = false);
 
 	void Text(const std::chrono::year_month_day& ymd);
 

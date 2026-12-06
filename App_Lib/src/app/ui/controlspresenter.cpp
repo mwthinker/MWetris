@@ -49,11 +49,11 @@ namespace app::ui {
 	}
 
 	bool ControlsPresenter::drawDeviceCombo(std::string& selectedDeviceGuid, const std::vector<game::DevicePtr>& connectedDevices,
-		const char* label, bool retainDisconnected) const {
+		const char* label, bool retainDisconnected, bool selectFirstIfEmpty, bool allowNoDevice) const {
 
 		auto selectedDevice = resolveDevice(selectedDeviceGuid, connectedDevices, retainDisconnected);
 		const auto previousGuid = selectedDeviceGuid;
-		ImGui::DeviceCombo(label, connectedDevices, selectedDevice);
+		ImGui::DeviceCombo(label, connectedDevices, selectedDevice, "No connected devices", selectFirstIfEmpty, allowNoDevice);
 		selectedDeviceGuid = selectedDevice ? selectedDevice->getGuid() : std::string{};
 		return selectedDeviceGuid != previousGuid;
 	}
@@ -534,7 +534,7 @@ namespace app::ui {
 		const float buttonWidth = ImGui::GetFrameHeight();
 		const float comboWidth = std::max(1.f, width - buttonWidth - ImGui::GetStyle().ItemSpacing.x);
 		ImGui::PushItemWidth(comboWidth);
-		if (drawDeviceCombo(deviceGuid, connectedDevices, "##Device", true)) {
+		if (drawDeviceCombo(deviceGuid, connectedDevices, "##Device", true, false, true)) {
 			player->setDevice(deviceManager_->findDevice(deviceGuid));
 		}
 		ImGui::PopItemWidth();

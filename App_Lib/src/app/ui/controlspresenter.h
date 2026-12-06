@@ -62,7 +62,8 @@ namespace app::ui {
 		game::DevicePtr resolveDevice(const std::string& deviceGuid, const std::vector<game::DevicePtr>& connectedDevices, bool retainDisconnected) const;
 		
 		bool drawDeviceCombo(std::string& selectedDeviceGuid, const std::vector<game::DevicePtr>& connectedDevices, 
-			const char* label, bool retainDisconnected) const;
+			const char* label, bool retainDisconnected, bool selectFirstIfEmpty = true,
+			bool allowNoDevice = false) const;
 		
 		void drawAssignedProfileCombo(const std::string& deviceGuid, const char* label, std::string& error) const;
 		void drawPlayerProfileCombo(game::Player& player, const char* label) const;

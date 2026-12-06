@@ -56,7 +56,6 @@ namespace app::ui::scene {
 		: addCallback_{addCallback}
 		, deviceManager_{deviceManager}
 		, gameModesCombo_{getGameModes()}
-		, playerTypesCombo_{getPlayerTypes(allDevices_.empty())}
 		, aisCombo_{allAis_} {
 
 		connections_ += deviceManager->deviceConnected.connect(this, &AddPlayer::deviceConnected);
@@ -71,7 +70,6 @@ namespace app::ui::scene {
 		allDevices_.push_back(device);
 
 		if (firstDevice) {
-			playerTypesCombo_ = ImGui::ComboVector<PlayerType>{getPlayerTypes(false)};
 			selectedDevice_ = device;
 			player_ = game::Human{playerName_, std::move(device)};
 		}
@@ -84,10 +82,7 @@ namespace app::ui::scene {
 		
 		ImGui::BeginModalBody("Add player content");
 		ImGui::FormTable("Add player form", [&]() {
-			ImGui::FormRow("Player type", [&]() {
-				playerTypesCombo_.imGuiCombo("##Value");
-			});
-			if (playerTypesCombo_.getSelected().player == Player::Human) {
+			if (!data_.addAi) {
 				ImGui::FormRow("Device", [&]() {
 					if (!allDevices_.empty()) {
 						if (ImGui::DeviceCombo("##Value", allDevices_, selectedDevice_)) {
@@ -95,7 +90,7 @@ namespace app::ui::scene {
 						}
 					}
 				});
-			} else if (playerTypesCombo_.getSelected().player == Player::Ai) {
+			} else {
 				ImGui::FormRow("AI", [&]() {
 					if (aisCombo_.imGuiCombo("##Value")) {
 						auto selected = aisCombo_.getSelected();
@@ -116,7 +111,7 @@ namespace app::ui::scene {
 					}
 				});
 			}
-			if (playerTypesCombo_.getSelected().player == Player::Human) {
+			if (!data_.addAi) {
 				ImGui::FormRow("Name", [&]() {
 					ImGui::InputText("##Value", &playerName_);
 				});
@@ -126,8 +121,10 @@ namespace app::ui::scene {
 
 		ImGui::AlignNextItemRight(100.f);
 		if (ImGui::ConfirmationButton("Add", {100.f, 0.f})) {
-			if (playerTypesCombo_.getSelected().player == Player::Human) {
+			if (!data_.addAi) {
 				player_ = game::Human{playerName_, selectedDevice_};
+				spdlog::debug("[AddPlayer] Adding human '{}' with device '{}'.",
+					playerName_, selectedDevice_ ? selectedDevice_->getName() : "<none>");
 			} else {
 				auto selected = aisCombo_.getSelected();
 				selected.name = fmt::format("AI - {}", selected.name);
@@ -148,17 +145,20 @@ namespace app::ui::scene {
 		}
 		playerName_ = fmt::format("Player {}", data_.index + 1);
 		allDevices_ = getAvailableDevices(deviceManager_->getAllDevicesAvailable(), data_.usedDevices);
+		spdlog::debug("[AddPlayer] Opening slot {} for {}. Available devices: {}.",
+			data_.index, data_.addAi ? "AI" : "human", allDevices_.size());
 		allAis_.clear();
 		for (auto& ai : Configuration::getInstance().getAiVector()) {
 			allAis_.emplace_back(ai.name, ai.ai, game::AiMovementStyle::Human, ai.depth);
 		}
 
-		playerTypesCombo_ = ImGui::ComboVector<PlayerType>{getPlayerTypes(allDevices_.empty())};
 		selectedDevice_ = allDevices_.empty() ? nullptr : allDevices_.front();
+		spdlog::debug("[AddPlayer] Selected device: '{}'.",
+			selectedDevice_ ? selectedDevice_->getName() : "<none>");
 		aisCombo_ = ImGui::ComboVector<game::Ai>{allAis_};
 		aiMovementStyle_ = game::AiMovementStyle::Human;
 
-		if (allDevices_.size() > 0) {
+		if (!data_.addAi && allDevices_.size() > 0) {
 			player_ = game::Human{playerName_, selectedDevice_};
 		} else if (allAis_.size() > 0) {
 			auto selected = aisCombo_.getSelected();
@@ -169,31 +169,6 @@ namespace app::ui::scene {
 	}
 
 	void AddPlayer::switchedFrom() {
-	}
-
-	const std::vector<AddPlayer::PlayerType>& AddPlayer::getPlayerTypes(bool onlyAi) {
-		static const std::vector<PlayerType> playerTypes = {
-			PlayerType{
-				.player = Player::Human,
-				.name = "Human"
-			},
-			PlayerType{
-				.player = Player::Ai,
-				.name = "AI"
-			}
-		};
-
-		static const std::vector<PlayerType> onlyAiType = {
-			PlayerType{
-				.player = Player::Ai,
-				.name = "AI"
-			}
-		};
-
-		if (onlyAi) {
-			return onlyAiType;
-		}
-		return playerTypes;
 	}
 
 	const std::vector<AddPlayer::GameMode>& AddPlayer::getGameModes() {

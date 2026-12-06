@@ -90,6 +90,8 @@ namespace app::game {
 			: device_{std::move(device)}
 			, profileId_{device_ ? controlProfiles->getAssignedProfileId(device_->getGuid()) : ControlProfiles::BalancedProfileId}
 			, controlProfiles_{std::move(controlProfiles)} {
+			spdlog::debug("[HumanMoveController] Created with device '{}'.",
+				device_ ? device_->getName() : "<none>");
 			connectDevice();
 		}
 
@@ -126,10 +128,10 @@ namespace app::game {
 		}
 
 		bool setDevice(DevicePtr device) override {
-			if (!device) {
-				return false;
-			}
 			if (device_ != device) {
+				spdlog::debug("[HumanMoveController] Changing device from '{}' to '{}'.",
+					device_ ? device_->getName() : "<none>",
+					device ? device->getName() : "<none>");
 				device_ = std::move(device);
 				connectDevice();
 			}
@@ -160,6 +162,8 @@ namespace app::game {
 				return;
 			}
 			inputConnections_ += device_->command.connect([this](const InputCommand& command) {
+				spdlog::debug("[HumanMoveController] Input command from device '{}', action {}.",
+					device_->getName(), static_cast<int>(command.action));
 				(void)tetrisBoardController_.enqueue(command);
 			});
 			inputConnections_ += device_->inputReset.connect([this]() {
