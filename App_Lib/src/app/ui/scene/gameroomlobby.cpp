@@ -50,6 +50,47 @@ namespace app::ui::scene {
 			return usedDevices;
 		}
 
+		sdl::Color playerCardAccent(const game::PlayerSlot& playerSlot) {
+			return std::visit([](const auto& slot) {
+				using T = std::decay_t<decltype(slot)>;
+				if constexpr (std::is_same_v<T, game::Human>) {
+					return theme::Success;
+				} else if constexpr (std::is_same_v<T, game::Ai> || std::is_same_v<T, game::Remote>) {
+					return theme::Link;
+				} else if constexpr (std::is_same_v<T, game::ClosedSlot>) {
+					return sdl::Color::createU32(110, 110, 110);
+				} else {
+					return theme::LinkHovered;
+				}
+			}, playerSlot);
+		}
+
+		void drawPlayerCardDecoration(const game::PlayerSlot& playerSlot, float scale) {
+			const auto accent = playerCardAccent(playerSlot);
+			const auto windowPos = ImGui::GetWindowPos();
+			const auto windowSize = ImGui::GetWindowSize();
+			const float blockSize = 5.f * scale;
+			const float blockGap = 2.f * scale;
+			const float blockPitch = blockSize + blockGap;
+			const float motifWidth = 3.f * blockPitch - blockGap;
+			const float motifX = windowPos.x + windowSize.x - 12.f * scale - motifWidth;
+			const float motifY = windowPos.y + 8.f * scale;
+			auto* drawList = ImGui::GetWindowDrawList();
+
+			drawList->AddRectFilled(windowPos, windowPos + ImVec2{windowSize.x, 4.f * scale}, accent.toImU32());
+
+			const std::array motif{
+				ImVec2{0.f, 0.f},
+				ImVec2{blockPitch, 0.f},
+				ImVec2{2.f * blockPitch, 0.f},
+				ImVec2{blockPitch, blockPitch},
+			};
+			for (const auto& offset : motif) {
+				const ImVec2 blockPos{motifX + offset.x, motifY + offset.y};
+				drawList->AddRectFilled(blockPos, blockPos + ImVec2{blockSize, blockSize}, accent.toImU32());
+			}
+		}
+
 	}
 
 	GameRoomLooby::GameRoomLooby(std::shared_ptr<TetrisController> tetrisController, std::shared_ptr<game::DeviceManager> deviceManager, std::shared_ptr<ControlProfiles> controlProfiles)
@@ -163,7 +204,11 @@ namespace app::ui::scene {
 					ImGui::TableNextColumn();
 					ImGui::PushID(i);
 					ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.f * scale, 10.f * scale});
+					ImGui::PushStyleColor(ImGuiCol_ChildBg, Configuration::getInstance().getPlayerCardBackgroundColor().toImU32());
+					ImGui::PushStyleColor(ImGuiCol_Border, Configuration::getInstance().getPlayerCardBorderColor().toImU32());
+					ImGui::PushStyleColor(ImGuiCol_Text, Configuration::getInstance().getPlayerCardTextColor().toImU32());
 					if (ImGui::BeginChild("Player card", {0.f, 180.f * scale}, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+						drawPlayerCardDecoration(playerSlot, scale);
 						bool hasPlayerName = false;
 						std::visit([&](const auto& slot) {
 							using T = std::decay_t<decltype(slot)>;
@@ -239,6 +284,7 @@ namespace app::ui::scene {
 						}, playerSlot);
 					}
 					ImGui::EndChild();
+					ImGui::PopStyleColor(3);
 					ImGui::PopStyleVar();
 					ImGui::PopID();
 				}
