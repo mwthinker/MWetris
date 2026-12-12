@@ -87,7 +87,8 @@ namespace network {
 
 		void broadcastGameRoomSettings(Server& server);
 
-		void resetGuestReadiness();
+		void clearClientSlots(const ClientId& clientId);
+		void resetReadiness();
 
 		bool allGuestsReady() const;
 

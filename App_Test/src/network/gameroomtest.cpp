@@ -168,8 +168,45 @@ namespace network {
 		assertEqSlot(playerSlot, 3, tp_s2c::GameLooby_SlotType_OPEN_SLOT, "", false, ClientId{""});
 	}
 
-	TEST_F(GameRoomTest, receiveRemoveClient_thenSendRemoveClient) {
+	class LobbyReadinessTest : public GameRoomTest, public WithParamInterface<tp_c2s::PlayerSlot_SlotType> {};
+
+	TEST_P(LobbyReadinessTest, guestLineupChangeClearsReadinessForEveryone) {
+		// Given
+		const ClientId host{"host"};
+		const ClientId guest{"guest"};
+		const ClientId other{"other"};
+		wrapperFromClient.mutable_create_game_room();
+		gameRoom_->receiveMessage(mockServer_, host, wrapperFromClient);
+		wrapperFromClient.Clear();
+		wrapperFromClient.mutable_join_game_room();
+		gameRoom_->receiveMessage(mockServer_, guest, wrapperFromClient);
+		gameRoom_->receiveMessage(mockServer_, other, wrapperFromClient);
+		wrapperFromClient.Clear();
+		if (GetParam() == tp_c2s::PlayerSlot_SlotType_OPEN_SLOT) {
+			wrapperFromClient.mutable_player_slot()->set_slot_type(tp_c2s::PlayerSlot_SlotType_AI);
+			gameRoom_->receiveMessage(mockServer_, guest, wrapperFromClient);
+			wrapperFromClient.Clear();
+		}
+		wrapperFromClient.mutable_set_ready()->set_ready(true);
+		gameRoom_->receiveMessage(mockServer_, host, wrapperFromClient);
+		gameRoom_->receiveMessage(mockServer_, other, wrapperFromClient);
+		wrapperFromClient.Clear();
+		wrapperFromClient.mutable_player_slot()->set_slot_type(GetParam());
+		EXPECT_CALL(mockServer_, sendToClient(_, _)).Times(3).WillRepeatedly(
+			[](const ClientId&, const google::protobuf::MessageLite& message) {
+				const auto& lobby = dynamic_cast<const tp_s2c::Wrapper&>(message).game_looby();
+				ASSERT_EQ(lobby.client_ready_states_size(), 3);
+				for (const auto& state : lobby.client_ready_states()) {
+					EXPECT_FALSE(state.ready());
+				}
+			});
+
+		// When
+		gameRoom_->receiveMessage(mockServer_, guest, wrapperFromClient);
 	}
+
+	INSTANTIATE_TEST_SUITE_P(PlayerCards, LobbyReadinessTest, Values(
+		tp_c2s::PlayerSlot_SlotType_HUMAN, tp_c2s::PlayerSlot_SlotType_AI, tp_c2s::PlayerSlot_SlotType_OPEN_SLOT));
 
 	TEST_F(GameRoomTest, broadcastsConfiguredStartingLevelWhenGameStarts) {
 		// Given

@@ -12,8 +12,8 @@
 #include <algorithm>
 #include <array>
 #include <string>
-#include <map>
-#include <concepts> 
+#include <string_view>
+#include <format>
 #include <variant>
 
 namespace app::ui::scene {
@@ -65,29 +65,53 @@ namespace app::ui::scene {
 			}, playerSlot);
 		}
 
-		void drawPlayerCardDecoration(const game::PlayerSlot& playerSlot, float scale) {
+		void drawPlayerCardDecoration(const game::PlayerSlot& playerSlot, int index, float scale) {
 			const auto accent = playerCardAccent(playerSlot);
 			const auto windowPos = ImGui::GetWindowPos();
 			const auto windowSize = ImGui::GetWindowSize();
-			const float blockSize = 5.f * scale;
-			const float blockGap = 2.f * scale;
-			const float blockPitch = blockSize + blockGap;
-			const float motifWidth = 3.f * blockPitch - blockGap;
-			const float motifX = windowPos.x + windowSize.x - 12.f * scale - motifWidth;
-			const float motifY = windowPos.y + 8.f * scale;
 			auto* drawList = ImGui::GetWindowDrawList();
+			if (std::holds_alternative<game::OpenSlot>(playerSlot)) {
+				const auto color = ImGui::GetColorU32(ImGuiCol_Border);
+				const auto end = windowPos + windowSize - ImVec2{scale, scale};
+				for (float x = windowPos.x; x < end.x; x += 10.f * scale) {
+					const float right = std::min(x + 6.f * scale, end.x);
+					drawList->AddLine({x, windowPos.y}, {right, windowPos.y}, color, scale);
+					drawList->AddLine({x, end.y}, {right, end.y}, color, scale);
+				}
+				for (float y = windowPos.y; y < end.y; y += 10.f * scale) {
+					const float bottom = std::min(y + 6.f * scale, end.y);
+					drawList->AddLine({windowPos.x, y}, {windowPos.x, bottom}, color, scale);
+					drawList->AddLine({end.x, y}, {end.x, bottom}, color, scale);
+				}
+				return;
+			}
 
 			drawList->AddRectFilled(windowPos, windowPos + ImVec2{windowSize.x, 4.f * scale}, accent.toImU32());
-
-			const std::array motif{
-				ImVec2{0.f, 0.f},
-				ImVec2{blockPitch, 0.f},
-				ImVec2{2.f * blockPitch, 0.f},
-				ImVec2{blockPitch, blockPitch},
+			if (std::holds_alternative<game::ClosedSlot>(playerSlot)) {
+				return;
+			}
+			constexpr std::array motifs{
+				std::array{".#.", "###"},
+				std::array{"#..", "###"},
+				std::array{".##", "##."},
+				std::array{"##", "##"},
 			};
-			for (const auto& offset : motif) {
-				const ImVec2 blockPos{motifX + offset.x, motifY + offset.y};
-				drawList->AddRectFilled(blockPos, blockPos + ImVec2{blockSize, blockSize}, accent.toImU32());
+			const auto& motif = motifs[index % motifs.size()];
+			const float pitch = std::min(windowSize.x * 0.14f, windowSize.y * 0.075f);
+			const float size = pitch - 2.f * scale;
+			const float left = (windowSize.x - std::string_view{motif.front()}.size() * pitch) * 0.5f;
+			const auto color = ImGui::GetColorU32(accent.toImU32(), 0.4f);
+			float y = windowSize.y * 0.62f - pitch;
+			for (const auto* row : motif) {
+				float x = left;
+				for (char cell : std::string_view{row}) {
+					if (cell == '#') {
+						const auto pos = windowPos + ImVec2{x, y};
+						drawList->AddRectFilled(pos, pos + ImVec2{size, size}, color, 2.f * scale);
+					}
+					x += pitch;
+				}
+				y += pitch;
 			}
 		}
 
@@ -121,90 +145,119 @@ namespace app::ui::scene {
 	void GameRoomLooby::onPlayerSlotEvent(const PlayerSlotEvent& playerSlotEvent) {
 		playerSlots_[playerSlotEvent.slot] = playerSlotEvent.playerSlot;
 		playerSlotClientIds_[playerSlotEvent.slot] = playerSlotEvent.clientId;
+		membersDirty_ = true;
+	}
+
+	void GameRoomLooby::updateLobbyMembers() {
+		const auto& clients = tetrisController_->getGameRoomClients();
+		if (!membersDirty_ && std::ranges::equal(clients, members_, {}, &network::GameRoomClient::clientId, &LobbyMember::clientId)) {
+			return;
+		}
+
+		members_.resize(clients.size());
+		int peer = 0;
+		for (size_t i = 0; i < clients.size(); ++i) {
+			auto& member = members_[i];
+			member.clientId = clients[i].clientId;
+			member.label = member.clientId == tetrisController_->getGameRoomClientId() ? "You" : std::format("Peer {}", ++peer);
+			member.playerNames.clear();
+			for (size_t slotIndex = 0; slotIndex < playerSlots_.size(); ++slotIndex) {
+				if (playerSlotClientIds_[slotIndex] != member.clientId) {
+					continue;
+				}
+				std::visit([&](const auto& slot) {
+					if constexpr (requires { slot.name; }) {
+						if (!member.playerNames.empty()) {
+							member.playerNames += ", ";
+						}
+						member.playerNames += slot.name;
+					}
+				}, playerSlots_[slotIndex]);
+			}
+		}
+		membersDirty_ = false;
 	}
 
 	void GameRoomLooby::imGuiUpdate(const DeltaTime& deltaTime) {
 		const bool networkLobby = tetrisController_->isNetworkGame()
 			|| gameRoomSceneData_.type == GameRoomLoobyData::Type::Network;
 		const float scale = ImGui::GetUiScale();
-		const float backButtonWidth = 90.f * scale;
-
+		const auto& style = ImGui::GetStyle();
+		ImGui::AlignTextToFramePadding();
 		ImGui::PushFont(Configuration::getInstance().getImGuiSemiBoldFont(), 0.f);
 		ImGui::TextUnformatted(networkLobby ? "Online Lobby" : "Local Multiplayer");
 		ImGui::PopFont();
-		ImGui::SameLine();
-		ImGui::SetCursorPosX(ImGui::GetWindowWidth() - backButtonWidth - ImGui::GetStyle().WindowPadding.x);
-		if (ImGui::MediumButton("Back", {backButtonWidth, 30.f * scale})) {
-			tetrisController_->leaveGameRoom();
-		}
-		ImGui::Spacing();
-		ImGui::SecondaryText(networkLobby ? "Invite players and configure the match." : "Add local players and configure the match.");
-		ImGui::Dummy({0.f, 10.f});
-
-		auto drawOnlineInvite = [&]() {
-			gameRoomId_ = tetrisController_->getGameRoomId();
-
-			if (!gameRoomId_.empty()) {
+		const char* roomId = networkLobby ? tetrisController_->getGameRoomId() : "";
+		const bool waitingForRoom = networkLobby && *roomId == '\0';
+		if (networkLobby) {
+			updateLobbyMembers();
+			if (!waitingForRoom) {
+				constexpr auto prefix = "Room code:  ";
 				ImGui::PushFont(Configuration::getInstance().getImGuiMediumFont(), 0.f);
+				ImGui::SameLine();
+				const float labelWidth = ImGui::CalcTextSize(prefix).x + ImGui::CalcTextSize(roomId).x;
+				ImGui::AlignNextItemRight(labelWidth + style.ItemSpacing.x + 100.f * scale);
 				ImGui::AlignTextToFramePadding();
-				ImGui::Text("Room code:  %s", gameRoomId_.c_str());
+				ImGui::Text("%s%s", prefix, roomId);
 				ImGui::PopFont();
 				ImGui::SameLine();
 				if (ImGui::MediumButton("Copy code", {100.f * scale, 30.f * scale})) {
-					ImGui::SetClipboardText(gameRoomId_.c_str());
+					ImGui::SetClipboardText(roomId);
 				}
-				ImGui::SecondaryText("Share this code so others can join.");
 			}
-		};
+		}
+		ImGui::Spacing();
 
 		auto drawConnectedDevices = [&]() {
-			const auto& clients = tetrisController_->getGameRoomClients();
 			ImGui::PushFont(Configuration::getInstance().getImGuiMediumFont(), 0.f);
-			ImGui::TextUnformatted("Players Online");
+			ImGui::TextUnformatted("Lobby Members");
 			ImGui::PopFont();
-			if (clients.empty()) {
+			if (members_.empty()) {
 				ImGui::SecondaryText("No players connected");
 				return;
 			}
-			const float namesColumnX = ImGui::GetCursorPosX() + 140.f * scale;
-			for (const auto& client : clients) {
-				std::string playerNames;
-				for (int i = 0; i < playerSlots_.size(); ++i) {
-					if (playerSlotClientIds_[i] != client.clientId) {
-						continue;
-					}
-					std::visit([&](const auto& slot) {
-						using T = std::decay_t<decltype(slot)>;
-						if constexpr (std::is_same_v<T, game::Human> || std::is_same_v<T, game::Ai> || std::is_same_v<T, game::Remote>) {
-							if (!playerNames.empty()) {
-								playerNames += ", ";
-							}
-							playerNames += slot.name;
-						}
-					}, playerSlots_[i]);
-				}
-
-				const bool thisClient = client.clientId == tetrisController_->getGameRoomClientId();
-				const auto readyIt = tetrisController_->getNetworkClientReady().find(client.clientId);
-				const bool ready = readyIt != tetrisController_->getNetworkClientReady().end() && readyIt->second;
-				ImGui::TextUnformatted(thisClient ? "You" : "Another player");
-				ImGui::SameLine(namesColumnX);
-				ImGui::SecondaryText(playerNames.empty() ? "Choosing players..." : playerNames.c_str());
-				ImGui::SameLine();
-				ImGui::SecondaryText(ready ? "Ready" : "Not ready");
+			if (!ImGui::BeginTable("Clients", 3, ImGuiTableFlags_SizingStretchProp)) {
+				return;
 			}
+			ImGui::TableSetupColumn("Client", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Peer 99").x);
+			ImGui::TableSetupColumn("Players", ImGuiTableColumnFlags_WidthStretch);
+			ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Not ready").x);
+			for (const auto& member : members_) {
+				const auto& playerNames = member.playerNames;
+				const auto readyIt = tetrisController_->getNetworkClientReady().find(member.clientId);
+				const bool ready = readyIt != tetrisController_->getNetworkClientReady().end() && readyIt->second;
+				ImGui::TableNextColumn();
+				ImGui::TextUnformatted(member.label.c_str());
+				ImGui::TableNextColumn();
+				ImGui::SecondaryText("%s", playerNames.empty() ? "Choosing..." : playerNames.c_str());
+				if (ImGui::IsItemHovered()) {
+					ImGui::SetTooltip("%s", playerNames.empty() ? "Choosing players..." : playerNames.c_str());
+				}
+				ImGui::TableNextColumn();
+				if (ready) {
+					ImGui::TextColored(static_cast<ImVec4>(theme::SuccessText), "Ready");
+				} else {
+					ImGui::SecondaryText("Not ready");
+				}
+			}
+			ImGui::EndTable();
 		};
 
 		auto drawPlayerCards = [&]() {
 			ImGui::PushFont(Configuration::getInstance().getImGuiMediumFont(), 0.f);
 			ImGui::TextUnformatted("Player Layout");
 			ImGui::PopFont();
-			ImGui::SecondaryText("Players appear in this left-to-right order during the game.");
-			ImGui::Dummy({0.f, 6.f});
-
 			const int columns = static_cast<int>(playerSlots_.size());
-			const bool compactCards = ImGui::GetContentRegionAvail().x / columns < 150.f * scale;
-			if (ImGui::BeginTable("Player cards", columns, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
+			const auto available = ImGui::GetContentRegionAvail();
+			const float gap = style.ItemSpacing.x * (columns - 1);
+			const float width = std::max(120.f * scale, std::min((available.x - gap) / columns, available.y * 0.5f));
+			const float height = width * 2.f;
+			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (available.x - width * columns - gap) * 0.5f));
+			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {10.f * scale, 10.f * scale});
+			ImGui::PushStyleColor(ImGuiCol_ChildBg, Configuration::getInstance().getPlayerCardBackgroundColor().toImU32());
+			ImGui::PushStyleColor(ImGuiCol_Border, Configuration::getInstance().getPlayerCardBorderColor().toImU32());
+			ImGui::PushStyleColor(ImGuiCol_Text, Configuration::getInstance().getPlayerCardTextColor().toImU32());
+			ImGui::BeginGroup();
 				for (int i = 0; i < playerSlots_.size(); ++i) {
 					auto& playerSlot = playerSlots_[i];
 					const bool ownedByThisClient = !networkLobby
@@ -212,68 +265,58 @@ namespace app::ui::scene {
 					const bool canEdit = !networkLobby || !tetrisController_->isNetworkReady();
 					const bool openSlot = std::holds_alternative<game::OpenSlot>(playerSlot);
 					const bool canEditThisSlot = canEdit && (ownedByThisClient || openSlot);
-					ImGui::TableNextColumn();
+					if (i > 0) {
+						ImGui::SameLine();
+					}
 					ImGui::PushID(i);
-					ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.f * scale, 10.f * scale});
-					ImGui::PushStyleColor(ImGuiCol_ChildBg, Configuration::getInstance().getPlayerCardBackgroundColor().toImU32());
-					ImGui::PushStyleColor(ImGuiCol_Border, Configuration::getInstance().getPlayerCardBorderColor().toImU32());
-					ImGui::PushStyleColor(ImGuiCol_Text, Configuration::getInstance().getPlayerCardTextColor().toImU32());
-					if (ImGui::BeginChild("Player card", {0.f, 180.f * scale}, true, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-						drawPlayerCardDecoration(playerSlot, scale);
-						bool hasPlayerName = false;
+					const auto flags = openSlot ? ImGuiChildFlags_AlwaysUseWindowPadding : ImGuiChildFlags_Borders;
+					if (ImGui::BeginChild("Player card", {width, height}, flags, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+						drawPlayerCardDecoration(playerSlot, i, scale);
+						ImGui::SecondaryText("P%d", i + 1);
+						ImGui::SetCursorPosY(height * 0.18f);
+						const float actionHeight = 32.f * scale;
 						std::visit([&](const auto& slot) {
 							using T = std::decay_t<decltype(slot)>;
 							if constexpr (std::is_same_v<T, game::Human> || std::is_same_v<T, game::Ai> || std::is_same_v<T, game::Remote>) {
+								ImGui::PushFont(Configuration::getInstance().getImGuiMediumFont(), 0.f);
+								const float nameWidth = ImGui::CalcTextSize(slot.name.c_str()).x;
+								const bool clipped = nameWidth > ImGui::GetContentRegionAvail().x;
+								ImGui::AlignNextItemCenter(nameWidth);
 								ImGui::TextUnformatted(slot.name.c_str());
-								hasPlayerName = true;
-							}
-						}, playerSlot);
-						if (!hasPlayerName) {
-							ImGui::Text(compactCards ? "P%d" : "Player %d", i + 1);
-						}
-						ImGui::Spacing();
-						std::visit([&](auto&& slot) {
-							using T = std::decay_t<decltype(slot)>;
-							if constexpr (std::is_same_v<T, game::Human>) {
-								ImGui::SecondaryText(ownedByThisClient ? "Your player" : "Online player");
-								if (!ownedByThisClient) {
-									ImGui::SecondaryText("Managed by another player");
+								ImGui::PopFont();
+								if (clipped && ImGui::IsItemHovered()) {
+									ImGui::SetTooltip("%s", slot.name.c_str());
 								}
 								ImGui::PushFont(Configuration::getInstance().getImGuiRegularSmallFont(), 0.f);
-								ImGui::TextDisabled("Human -");
-								ImGui::SameLine();
-								if (slot.device) {
-									ImGui::DeviceLabel(*slot.device, true);
+								auto centeredDetail = [](const char* text) {
+									ImGui::AlignNextItemCenter(ImGui::CalcTextSize(text).x);
+									ImGui::TextDisabled("%s", text);
+								};
+								if constexpr (std::is_same_v<T, game::Human>) {
+									if (slot.device) {
+										ImGui::DeviceLabel(*slot.device, true, true);
+									} else {
+										centeredDetail("No device");
+									}
+								} else if constexpr (std::is_same_v<T, game::Ai>) {
+									centeredDetail(slot.movementStyle == game::AiMovementStyle::Blitz ? "AI - Blitz" : "AI - Human");
 								} else {
-									ImGui::TextDisabled("No device");
+									centeredDetail(slot.ai ? "Online AI" : "Online");
 								}
 								ImGui::PopFont();
-								ImGui::BeginDisabled(!canEditThisSlot);
-								if (ImGui::MediumButton(compactCards ? "Remove##Human" : "Remove", {-1.f, 28.f * scale})) {
-									tetrisController_->setPlayerSlot(game::OpenSlot{}, i);
-								}
-								ImGui::EndDisabled();
-							} else if constexpr (std::is_same_v<T, game::Ai>) {
-								ImGui::SecondaryText(ownedByThisClient ? "Your player" : "Online computer");
-								if (ownedByThisClient) {
-									ImGui::SecondaryText(slot.movementStyle == game::AiMovementStyle::Blitz
-										? "Computer player - Blitz style"
-										: "Computer player - Human style");
+								ImGui::SetCursorPosY(height - style.WindowPadding.y - actionHeight);
+								if (ownedByThisClient && !std::is_same_v<T, game::Remote>) {
+									ImGui::BeginDisabled(!canEditThisSlot);
+									if (ImGui::MediumButton("Remove", {-1.f, actionHeight})) {
+										tetrisController_->setPlayerSlot(game::OpenSlot{}, i);
+									}
+									ImGui::EndDisabled();
 								} else {
-									ImGui::SecondaryText("Managed by another player");
+									const auto member = std::ranges::find(members_, playerSlotClientIds_[i], &LobbyMember::clientId);
+									ImGui::SecondaryText("%s", member == members_.end() ? "Online" : member->label.c_str());
 								}
-								ImGui::BeginDisabled(!canEditThisSlot);
-								if (ImGui::MediumButton(compactCards ? "Remove##Ai" : "Remove", {-1.f, 28.f * scale})) {
-									tetrisController_->setPlayerSlot(game::OpenSlot{}, i);
-								}
-								ImGui::EndDisabled();
-							} else if constexpr (std::is_same_v<T, game::Remote>) {
-								ImGui::SecondaryText(slot.ai ? "Online computer" : "Online player");
-								ImGui::SecondaryText("Managed by another player");
 							} else if constexpr (std::is_same_v<T, game::ClosedSlot>) {
-								ImGui::BeginDisabled();
-								ImGui::MediumButton("Closed", {-1.f, 65.f * scale});
-								ImGui::EndDisabled();
+								ImGui::SecondaryText("Closed");
 							} else if constexpr (std::is_same_v<T, game::OpenSlot>) {
 								auto openAddPlayer = [&](bool addAi) {
 									AddPlayerData data{};
@@ -283,13 +326,13 @@ namespace app::ui::scene {
 									addPlayer_->switchedTo(data);
 									openPopUp_ = true;
 								};
-								const float buttonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.f;
+								ImGui::SecondaryText("Open");
+								ImGui::SetCursorPosY((height - style.ItemSpacing.y) * 0.5f - actionHeight);
 								ImGui::BeginDisabled(!canEditThisSlot);
-								if (ImGui::MediumButton(compactCards ? "Human" : "Add Human", {buttonWidth, 65.f * scale})) {
+								if (ImGui::MediumButton("+ Human", {-1.f, actionHeight})) {
 									openAddPlayer(false);
 								}
-								ImGui::SameLine();
-								if (ImGui::MediumButton(compactCards ? "AI" : "Add AI", {buttonWidth, 65.f * scale})) {
+								if (ImGui::MediumButton("+ AI", {-1.f, actionHeight})) {
 									openAddPlayer(true);
 								}
 								ImGui::EndDisabled();
@@ -299,12 +342,11 @@ namespace app::ui::scene {
 						}, playerSlot);
 					}
 					ImGui::EndChild();
-					ImGui::PopStyleColor(3);
-					ImGui::PopStyleVar();
 					ImGui::PopID();
 				}
-				ImGui::EndTable();
-			}
+			ImGui::EndGroup();
+			ImGui::PopStyleColor(3);
+			ImGui::PopStyleVar();
 		};
 
 		auto drawGameSettings = [&]() {
@@ -320,15 +362,12 @@ namespace app::ui::scene {
 				gameRulesConfig_ = game::DefaultGameRules::Config{};
 				tetrisController_->updateGameRulesConfig(gameRulesConfig_);
 			}
-			ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
-			ImGui::SecondaryText("Clear lines and increase your score.");
+			ImGui::SameLine();
 			if (ImGui::RadioButton("Survival", &rulesIndex, 1)) {
 				gameRulesConfig_ = game::SurvivalGameRules::Config{};
 				tetrisController_->updateGameRulesConfig(gameRulesConfig_);
 			}
-			ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
 			ImGui::PopStyleColor();
-			ImGui::SecondaryText("Outlast the other players.");
 			int* startLevel = nullptr;
 			if (auto* config = std::get_if<game::DefaultGameRules::Config>(&gameRulesConfig_)) {
 				startLevel = &config->startLevel;
@@ -336,39 +375,55 @@ namespace app::ui::scene {
 				startLevel = &config->startLevel;
 			}
 			if (startLevel) {
-				ImGui::Spacing();
-				ImGui::SetNextItemWidth(220.f * scale);
-				if (ImGui::SliderInt("Starting level", startLevel, 0, game::TetrisMaxLevel)) {
+				ImGui::AlignTextToFramePadding();
+				ImGui::TextUnformatted("Starting level");
+				ImGui::SameLine();
+				ImGui::SetNextItemWidth(-1.f);
+				if (ImGui::SliderInt("##Starting level", startLevel, 0, game::TetrisMaxLevel)) {
 					tetrisController_->updateGameRulesConfig(gameRulesConfig_);
 				}
 			}
 			ImGui::EndDisabled();
 			if (networkLobby && !settingsEditable) {
 				ImGui::SecondaryText(tetrisController_->isNetworkHost()
-					? "Uncheck I am ready to change game settings."
-					: "Only the host can change game settings.");
+					? "Uncheck Ready to edit."
+					: "Only the host can edit.");
 			}
 
 		};
 
-		if (ImGui::BeginChild("Lobby content", {0.f, -65.f * scale})) {
-			if (networkLobby) {
-				drawOnlineInvite();
-				ImGui::Dummy({0.f, 14.f});
+		if (ImGui::BeginChild("Lobby content", {0.f, -65.f * scale}, 0, ImGuiWindowFlags_HorizontalScrollbar)) {
+			const float panelHeight = 2.f * style.WindowPadding.y + ImGui::GetTextLineHeightWithSpacing()
+				+ 2.f * ImGui::GetFrameHeightWithSpacing() + (networkLobby ? ImGui::GetTextLineHeightWithSpacing() : 0.f);
+			const float available = ImGui::GetContentRegionAvail().x;
+			const bool stacked = networkLobby && available < 660.f * scale;
+			const float settingsWidth = networkLobby && !stacked ? (available - style.ItemSpacing.x) * 0.45f : available;
+			if (ImGui::BeginChild("Settings", {settingsWidth, panelHeight}, ImGuiChildFlags_Borders)) {
+				drawGameSettings();
 			}
+			ImGui::EndChild();
+			if (networkLobby) {
+				if (!stacked) {
+					ImGui::SameLine();
+				}
+				if (ImGui::BeginChild("Connections", {0.f, panelHeight}, ImGuiChildFlags_Borders)) {
+					drawConnectedDevices();
+				}
+				ImGui::EndChild();
+			}
+			ImGui::Spacing();
 			drawPlayerCards();
-			ImGui::Dummy({0.f, 14.f});
-			drawGameSettings();
-			if (networkLobby) {
-				ImGui::Dummy({0.f, 14.f});
-				drawConnectedDevices();
-			}
 		}
 		ImGui::EndChild();
 
 		ImGui::Separator();
+		if (ImGui::MediumButton(networkLobby ? "Leave" : "Back", {90.f * scale, 40.f * scale})) {
+			tetrisController_->leaveGameRoom();
+			return;
+		}
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
 		const int playerCount = playersInSlots(playerSlots_);
-		const bool waitingForRoom = networkLobby && gameRoomId_.empty();
 		const bool survivalGame = std::holds_alternative<game::SurvivalGameRules::Config>(gameRulesConfig_);
 		const int minimumPlayers = survivalGame ? 2 : 1;
 		const bool host = tetrisController_->isNetworkHost();
@@ -391,7 +446,7 @@ namespace app::ui::scene {
 		}
 		ImGui::SameLine();
 		const float startButtonWidth = 140.f * scale;
-		constexpr auto readyLabel = "I am ready";
+		constexpr auto readyLabel = "Ready";
 		const float readyWidth = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x
 			+ ImGui::CalcTextSize(readyLabel).x;
 		const float controlsWidth = networkLobby
@@ -453,6 +508,7 @@ namespace app::ui::scene {
 		}
 		reset(playerSlots_);
 		std::ranges::fill(playerSlotClientIds_, network::ClientId{});
+		membersDirty_ = true;
 	}
 
 	void GameRoomLooby::switchedFrom() {

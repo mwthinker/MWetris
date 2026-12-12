@@ -237,11 +237,15 @@ namespace ImGui {
 		ImGui::PopFont();
 	}
 
-	void DeviceLabel(const app::game::Device& device, bool disabled) {
+	void DeviceLabel(const app::game::Device& device, bool disabled, bool centered) {
 		const auto icon = device.getKind() == app::game::DeviceKind::Keyboard
 			? ICON_FA_KEYBOARD
 			: ICON_FA_GAMEPAD;
+		const float nameWidth = centered ? ImGui::CalcTextSize(device.getName().c_str()).x : 0.f;
 		ImGui::PushFont(app::Configuration::getInstance().getImGuiDefaultFont(), 0.f);
+		if (centered) {
+			AlignNextItemCenter(ImGui::CalcTextSize(icon).x + ImGui::GetStyle().ItemInnerSpacing.x + nameWidth);
+		}
 		ImGui::PushStyleColor(ImGuiCol_Text, disabled
 			? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)
 			: static_cast<ImVec4>(device.getColor()));

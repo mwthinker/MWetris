@@ -162,13 +162,22 @@ namespace network {
 		sendToAllClients(server, wrapperToClient_);
 
 		connectedClients_ = connectedClients;
+		clearClientSlots(clientId);
+		broadcastLobby(server);
+	}
+
+	void GameRoom::clearClientSlots(const ClientId& clientId) {
 		clientReady_.erase(clientId);
+		bool removed = false;
 		for (auto& slot : playerSlots_) {
 			if (slot.type == SlotType::Remote && slot.clientId == clientId) {
 				slot = Slot{.type = SlotType::Open};
+				removed = true;
 			}
 		}
-		broadcastLobby(server);
+		if (removed) {
+			resetReadiness();
+		}
 	}
 
 	void GameRoom::close(Server& server) {
@@ -260,8 +269,9 @@ namespace network {
 			return;
 		}
 
-		if (slotBelongsToClient(clientId, index)) {
-			if (tpPlayerSlot.slot_type() == tp_c2s::PlayerSlot_SlotType_OPEN_SLOT) {
+		const bool removing = tpPlayerSlot.slot_type() == tp_c2s::PlayerSlot_SlotType_OPEN_SLOT;
+		if (slotBelongsToClient(clientId, index) && !(removing && playerSlots_[index].type == SlotType::Open)) {
+			if (removing) {
 				playerSlots_[index] = Slot{.type = SlotType::Open};
 			} else {
 				playerSlots_[index] = Slot{
@@ -272,9 +282,7 @@ namespace network {
 					.type = SlotType::Remote
 				};
 			}
-			if (isHost(clientId)) {
-				resetGuestReadiness();
-			}
+			resetReadiness();
 		}
 
 		broadcastLobby(server);
@@ -347,9 +355,7 @@ namespace network {
 		}
 		gameRules_.CopyFrom(setGameSettings.game_rules());
 		normalizeGameRules(gameRules_);
-		for (auto& [_, ready] : clientReady_) {
-			ready = false;
-		}
+		resetReadiness();
 		broadcastGameRoomSettings(server);
 		broadcastLobby(server);
 	}
@@ -452,12 +458,7 @@ namespace network {
 	void GameRoom::handleLeaveGameRoom(Server& server, const ClientId& clientId, const tp_c2s::LeaveGameRoom& leaveGameRoom) {
 		if (auto it = findClient(connectedClients_, clientId); it != connectedClients_.end()) {
 			connectedClients_.erase(it);
-			clientReady_.erase(clientId);
-			for (auto& slot : playerSlots_) {
-				if (slot.type == SlotType::Remote && slot.clientId == clientId) {
-					slot = Slot{.type = SlotType::Open};
-				}
-			}
+			clearClientSlots(clientId);
 
 			wrapperToClient_.Clear();
 			auto leaveGameRoom = wrapperToClient_.mutable_leave_game_room();
@@ -473,12 +474,7 @@ namespace network {
 	void GameRoom::removeClientFromGameRoom(Server& server, const ClientId& clientId) {
 		if (auto it = findClient(connectedClients_, clientId); it != connectedClients_.end()) {
 			connectedClients_.erase(it);
-			clientReady_.erase(clientId);
-			for (auto& slot : playerSlots_) {
-				if (slot.type == SlotType::Remote && slot.clientId == clientId) {
-					slot = Slot{.type = SlotType::Open};
-				}
-			}
+			clearClientSlots(clientId);
 			
 			wrapperToClient_.Clear();
 			auto removeClient = wrapperToClient_.mutable_remove_client();
@@ -524,11 +520,9 @@ namespace network {
 		sendToAllClients(server, wrapperToClient_);
 	}
 
-	void GameRoom::resetGuestReadiness() {
-		for (auto& [clientId, ready] : clientReady_) {
-			if (!isHost(clientId)) {
-				ready = false;
-			}
+	void GameRoom::resetReadiness() {
+		for (auto& [_, ready] : clientReady_) {
+			ready = false;
 		}
 	}
 

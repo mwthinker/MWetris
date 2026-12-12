@@ -41,7 +41,7 @@ namespace ImGui {
 	bool LinkButton(const char* label);
 	bool SemiBoldCollapsingHeader(const char* label, ImGuiTreeNodeFlags flags = 0);
 	void SecondaryText(const char* format, ...);
-	void DeviceLabel(const app::game::Device& device, bool disabled = false);
+	void DeviceLabel(const app::game::Device& device, bool disabled = false, bool centered = false);
 	bool DeviceCombo(const char* label, std::span<const app::game::DevicePtr> devices,
 		app::game::DevicePtr& selectedDevice, const char* emptyPreview = "No connected devices",
 		bool selectFirstIfEmpty = true, bool allowNoDevice = false);
@@ -80,6 +80,10 @@ namespace ImGui {
 		ImGui::PushID(label);
 		control();
 		ImGui::PopID();
+	}
+
+	inline void AlignNextItemCenter(float width) {
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (ImGui::GetContentRegionAvail().x - width) * 0.5f));
 	}
 
 	inline void AlignNextItemRight(float width) {

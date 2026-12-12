@@ -15,7 +15,6 @@
 
 #include <tetris/ai.h>
 
-#include <variant>
 #include <memory>
 
 namespace app {
@@ -52,7 +51,14 @@ namespace app::ui::scene {
 		void imGuiUpdate(const DeltaTime& deltaTime) override;
 
 	private:
+		struct LobbyMember {
+			network::ClientId clientId;
+			std::string label;
+			std::string playerNames;
+		};
+
 		void onPlayerSlotEvent(const PlayerSlotEvent& playerSlotEvent);
+		void updateLobbyMembers();
 
 		void switchedTo(const SceneData& sceneData) override;
 		void switchedFrom() override;
@@ -66,7 +72,8 @@ namespace app::ui::scene {
 		std::vector<network::ClientId> playerSlotClientIds_;
 		bool openPopUp_ = false;
 		std::unique_ptr<AddPlayer> addPlayer_;
-		std::string gameRoomId_;
+		std::vector<LobbyMember> members_;
+		bool membersDirty_ = true;
 		GameRoomLoobyData gameRoomSceneData_;
 		game::GameRulesConfig gameRulesConfig_;
 	};
