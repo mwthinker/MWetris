@@ -69,7 +69,9 @@ namespace app {
 	}
 
 	void TetrisController::onNetworkEvent(const cnetwork::GameRoomEvent& gameRoomEvent) {
-		gameRoomClients_ = gameRoomEvent.gameRoomClients;
+		if (!gameRoomEvent.gameRoomClients.empty()) {
+			gameRoomClients_ = gameRoomEvent.gameRoomClients;
+		}
 	}
 
 	void TetrisController::onNetworkEvent(const cnetwork::RestartEvent& restartEvent) {
@@ -111,7 +113,7 @@ namespace app {
 	}
 
 	void TetrisController::onNetworkEvent(const cnetwork::NetworkErrorEvent& networkErrorEvent) {
-		if (network_->isInsideGameRoom()) {
+		if (networkErrorEvent.insideGameRoom) {
 			// Only for network games.
 			gameRoomClientId_ = {};
 			gameRoomClients_.clear();
@@ -182,8 +184,8 @@ namespace app {
 		return 0;
 	}
 
-	void TetrisController::startNetworkGame(const game::GameRulesConfig& gameRulesConfig, int w, int h) {
-		network_->startGame(gameRulesConfig);
+	void TetrisController::startNetworkGame() {
+		network_->startGame();
 	}
 
 	void TetrisController::startLocalGame(const game::GameRulesConfig& gameRulesConfig, const std::vector<game::PlayerPtr>& players) {
@@ -236,9 +238,9 @@ namespace app {
 
 	void TetrisController::updateGameRulesConfig(const game::GameRulesConfig& gameRulesConfig) {
 		if (network_->isInsideGameRoom()) {
-			// TODO! Send game rules config to server.
+			network_->setGameSettings(gameRulesConfig);
 		} else {
-			// TODO! Update game rules config.
+			gameRulesConfig_ = gameRulesConfig;
 		}
 	}
 
@@ -288,6 +290,30 @@ namespace app {
 		} else {
 			tetrisEvent(PlayerSlotEvent{playerSlot, slot, {}});
 		}
+	}
+
+	void TetrisController::setReady(bool ready) {
+		network_->setReady(ready);
+	}
+
+	bool TetrisController::isNetworkHost() const {
+		return network_->isHost();
+	}
+
+	bool TetrisController::isNetworkReady() const {
+		return network_->isReady();
+	}
+
+	bool TetrisController::areNetworkGuestsReady() const {
+		return network_->allGuestsReady();
+	}
+
+	const std::map<network::ClientId, bool>& TetrisController::getNetworkClientReady() const {
+		return network_->getClientReady();
+	}
+
+	const game::GameRulesConfig& TetrisController::getGameRulesConfig() const {
+		return gameRulesConfig_;
 	}
 
 	int TetrisController::getNbrOfPlayers() const {

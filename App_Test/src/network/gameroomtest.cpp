@@ -177,9 +177,20 @@ namespace network {
 		createGameRoom->set_name("name");
 		gameRoom_->receiveMessage(mockServer_, ClientId{"client uuid 0"}, wrapperFromClient);
 		wrapperFromClient.Clear();
+		wrapperFromClient.mutable_set_game_settings()->mutable_game_rules()->mutable_default_game_rules()->set_start_level(12);
+		gameRoom_->receiveMessage(mockServer_, ClientId{"client uuid 0"}, wrapperFromClient);
+		wrapperFromClient.Clear();
+		wrapperFromClient.mutable_set_ready()->set_ready(true);
+		gameRoom_->receiveMessage(mockServer_, ClientId{"client uuid 0"}, wrapperFromClient);
+		wrapperFromClient.Clear();
+		wrapperFromClient.mutable_set_game_settings()->mutable_game_rules()->mutable_default_game_rules()->set_start_level(23);
+		EXPECT_CALL(mockServer_, sendToClient(_, _)).Times(0);
+		gameRoom_->receiveMessage(mockServer_, ClientId{"client uuid 0"}, wrapperFromClient);
+		Mock::VerifyAndClearExpectations(&mockServer_);
+		wrapperFromClient.Clear();
 		auto startGame = wrapperFromClient.mutable_start_game();
 		startGame->set_ready(true);
-		startGame->mutable_game_rules()->mutable_default_game_rules()->set_start_level(12);
+		startGame->mutable_game_rules()->mutable_default_game_rules()->set_start_level(34);
 		tp_s2c::Wrapper sentWrapper;
 		EXPECT_CALL(mockServer_, sendToClient(ClientId{"client uuid 0"}, _)).WillOnce(
 			[&](const ClientId&, const google::protobuf::MessageLite& message) {

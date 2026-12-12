@@ -96,8 +96,19 @@ namespace network {
 	void ServerCore::handleLeaveGameRoom(Remote& remote, const tp_c2s::LeaveGameRoom& leaveGameRoom) {
 		if (auto it = roomIdByClientId_.find(remote.clientId); it != roomIdByClientId_.end()) {
 			auto gameRoomId = it->second;
-			auto& gameRoom = gameRoomById_.at(gameRoomId);
+			auto gameRoomIt = gameRoomById_.find(gameRoomId);
+			if (gameRoomIt == gameRoomById_.end()) {
+				roomIdByClientId_.erase(it);
+				return;
+			}
 
+			if (gameRoomIt->second.isHost(remote.clientId)) {
+				closeGameRoom(gameRoomId);
+				spdlog::info("[DebugServer] Host {} left GameRoom {}, therefore it is closed", remote.clientId, gameRoomId);
+				return;
+			}
+
+			auto& gameRoom = gameRoomIt->second;
 			roomIdByClientId_.erase(it);
 			gameRoom.disconnect(*this, remote.clientId);
 			if (gameRoom.getConnectedClientSize() == 0) {
@@ -153,6 +164,13 @@ namespace network {
 	}
 
 	void ServerCore::disconnect(const GameRoomId& gameRoomId) {
+		for (auto it = roomIdByClientId_.begin(); it != roomIdByClientId_.end();) {
+			if (it->second == gameRoomId) {
+				it = roomIdByClientId_.erase(it);
+			} else {
+				++it;
+			}
+		}
 		gameRoomById_.erase(gameRoomId);
 	}
 
@@ -216,6 +234,22 @@ namespace network {
 			}
 		}
 		return std::nullopt;
+	}
+
+	void ServerCore::closeGameRoom(const GameRoomId& gameRoomId) {
+		auto gameRoomIt = gameRoomById_.find(gameRoomId);
+		if (gameRoomIt == gameRoomById_.end()) {
+			return;
+		}
+		gameRoomIt->second.close(*this);
+		for (auto it = roomIdByClientId_.begin(); it != roomIdByClientId_.end();) {
+			if (it->second == gameRoomId) {
+				it = roomIdByClientId_.erase(it);
+			} else {
+				++it;
+			}
+		}
+		gameRoomById_.erase(gameRoomIt);
 	}
 
 }

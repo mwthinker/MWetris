@@ -97,6 +97,8 @@ namespace network {
 
 		OptionalRef<GameRoom> findGameRoom(const ClientId& clientId);
 
+		void closeGameRoom(const GameRoomId& gameRoomId);
+
 		asio::io_context& ioContext_;
 		std::map<ClientId, GameRoomId> roomIdByClientId_;
 		std::map<GameRoomId, GameRoom> gameRoomById_;

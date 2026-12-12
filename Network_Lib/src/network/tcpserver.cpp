@@ -1,12 +1,8 @@
 #include "tcpserver.h"
-#include "protobufmessagequeue.h"
-
-#include <tetris/helper.h>
+#include "tcpclient.h"
 
 #include <spdlog/spdlog.h>
 #include <asio/error.hpp>
-
-#include <queue>
 
 namespace network {
 
@@ -66,10 +62,9 @@ namespace network {
 				auto gameRoomOptional = server->findGameRoom(remote.clientId);
 				if (gameRoomOptional.has_value()) {
 					auto& gameRoom = gameRoomOptional.value().get();
-					if (gameRoom.getConnectedClientSize() < 2) {
-						spdlog::info("[TcpServer] Game room {} closed due to last client disconnected", gameRoom.getGameRoomId());
-						server->gameRoomById_.erase(gameRoom.getGameRoomId());
-						server->roomIdByClientId_.erase(remote.clientId);
+					if (gameRoom.isHost(remote.clientId)) {
+						spdlog::info("[TcpServer] Game room {} closed due to host disconnect", gameRoom.getGameRoomId());
+						server->closeGameRoom(gameRoom.getGameRoomId());
 					} else {
 						server->handleClientDisconnected(remote, gameRoom);
 					}

@@ -3,6 +3,7 @@
 
 #include "../game/player.h"
 #include "../game/playerslot.h"
+#include "../game/gamerules.h"
 #include "../game/tetrisgameevent.h"
 
 #include <network/id.h>
@@ -10,6 +11,7 @@
 #include <tetris/block.h>
 
 #include <vector>
+#include <map>
 
 namespace app::cnetwork {
 
@@ -28,6 +30,8 @@ namespace app::cnetwork {
 
 	struct GameRoomEvent {
 		std::vector<network::GameRoomClient> gameRoomClients;
+		network::ClientId hostClientId;
+		std::map<network::ClientId, bool> clientReady;
 	};
 
 	struct JoinGameRoomEvent {

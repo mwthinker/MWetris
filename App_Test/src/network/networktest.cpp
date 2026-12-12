@@ -183,6 +183,37 @@ namespace app::cnetwork {
 		EXPECT_TRUE(network_->isInsideRoom());
 	}
 
+	TEST_F(NetworkTest, rejoiningAsGuestUsesTheNewRoomIdentity) {
+		mockReceiveGameRoomJoined(network::GameRoomId{"first room"}, network::ClientId{"first client id"});
+		pollOne();
+
+		wrapperFromServer.mutable_game_room_closed();
+		expectCallClientReceive(wrapperFromServer);
+		pollOne();
+		ASSERT_FALSE(network_->isInsideRoom());
+
+		const network::ClientId guestId{"guest"};
+		const network::ClientId hostId{"host"};
+		network::ClientId joinedClientId;
+		mw::signals::ScopedConnection connection = network_->networkEvent.connect([&](const NetworkEvent& event) {
+			if (auto joined = std::get_if<JoinGameRoomEvent>(&event)) {
+				joinedClientId = joined->clientId;
+			}
+		});
+
+		wrapperFromServer.Clear();
+		auto* joined = wrapperFromServer.mutable_game_room_joined();
+		fromCppToProto(network::GameRoomId{"second room"}, *joined->mutable_game_room_id());
+		fromCppToProto(guestId, *joined->mutable_client_id());
+		fromCppToProto(hostId, *joined->mutable_game_looby()->mutable_host_client_id());
+		expectCallClientReceive(wrapperFromServer);
+		pollOne();
+
+		EXPECT_EQ(joinedClientId, guestId);
+		EXPECT_FALSE(network_->isHost());
+		EXPECT_FALSE(network_->isReady());
+	}
+
 	TEST_F(NetworkTest, receiveGameLoobyContainingAllSlotTypes_thenEventsAreTriggered) {
 		// Given
 		mockReceiveGameRoomJoined(network::GameRoomId{"server id"}, network::ClientId{"client id 0"});
@@ -382,7 +413,7 @@ namespace app::cnetwork {
 		EXPECT_EQ(config->startLevel, 12);
 	}
 
-	TEST_F(NetworkTest, sendsConfiguredStartingLevelWhenStartingGame) {
+	TEST_F(NetworkTest, sendsStartRequestWithoutChangingSettings) {
 		// Given
 		mockReceiveGameRoomJoined(network::GameRoomId{"server id"}, network::ClientId{"client id 0"});
 		pollOne();
@@ -392,12 +423,12 @@ namespace app::cnetwork {
 		});
 
 		// When
-		network_->startGame(game::DefaultGameRules::Config{.startLevel = 12});
+		network_->startGame();
 
 		// Then
 		ASSERT_TRUE(sentWrapper.has_start_game());
-		ASSERT_TRUE(sentWrapper.start_game().game_rules().has_default_game_rules());
-		EXPECT_EQ(sentWrapper.start_game().game_rules().default_game_rules().start_level(), 12);
+		EXPECT_TRUE(sentWrapper.start_game().ready());
+		EXPECT_FALSE(sentWrapper.start_game().has_game_rules());
 	}
 
 }

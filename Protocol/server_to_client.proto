@@ -25,6 +25,16 @@ message GameLooby {
 	}
 
 	repeated Slot slots = 1;
+	tp.ClientId host_client_id = 2;
+	repeated ClientReadyState client_ready_states = 3;
+}
+
+message ClientReadyState {
+	tp.ClientId client_id = 1;
+	bool ready = 2;
+}
+
+message GameRoomClosed {
 }
 
 message CreateGame {
@@ -150,4 +160,6 @@ message Wrapper {
 	ClientDisconnected client_disconnected = 14;
 	RemoveClient remove_client = 15;
 	GameRoomList game_room_list = 16;
+	GameRomeSettings game_room_settings = 17;
+	GameRoomClosed game_room_closed = 18;
 }

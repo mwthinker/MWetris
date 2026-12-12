@@ -66,6 +66,14 @@ namespace app::cnetwork {
 			return gameRoomClients;
 		}
 
+		std::map<network::ClientId, bool> extractClientReady(const tp_s2c::GameLooby& gameLooby) {
+			std::map<network::ClientId, bool> clientReady;
+			for (const auto& readyState : gameLooby.client_ready_states()) {
+				clientReady.emplace(readyState.client_id(), readyState.ready());
+			}
+			return clientReady;
+		}
+
 	}
 		
 
@@ -99,6 +107,9 @@ namespace app::cnetwork {
 		gameRoomId_ = network::GameRoomId{};
 
 		wrapperToServer_.Clear();
+		networkSlots_.clear();
+		clientReady_.clear();
+		hostClientId_ = {};
 	}
 
 	Network::~Network() {
@@ -113,7 +124,7 @@ namespace app::cnetwork {
 		return gameRoomId_;
 	}
 
-	void Network::startGame(const game::GameRulesConfig& gameRulesConfig) {
+	void Network::startGame() {
 		if (!isInsideGameRoom()) {
 			spdlog::warn("[Network] Can't start game, not inside a room");
 			return;
@@ -122,7 +133,6 @@ namespace app::cnetwork {
 		wrapperToServer_.Clear();
 		auto startGame = wrapperToServer_.mutable_start_game();
 		startGame->set_ready(true);
-		fromCppToProto(gameRulesConfig, *startGame->mutable_game_rules());
 		send(wrapperToServer_);
 	}
 
@@ -180,6 +190,10 @@ namespace app::cnetwork {
 			spdlog::error("[Network] Invalid slot index: {}", index);
 			return;
 		}
+		if (!isHost() && isReady()) {
+			spdlog::warn("[Network] Can't set player slot while ready");
+			return;
+		}
 
 		wrapperToServer_.Clear();
 		auto tpPlayerSlot = wrapperToServer_.mutable_player_slot();
@@ -203,6 +217,24 @@ namespace app::cnetwork {
 			tpPlayerSlot->set_slot_type(tp_c2s::PlayerSlot_SlotType_CLOSED_SLOT);
 			send(wrapperToServer_);
 		}
+	}
+
+	void Network::setReady(bool ready) {
+		if (!isInsideRoom()) {
+			return;
+		}
+		wrapperToServer_.Clear();
+		wrapperToServer_.mutable_set_ready()->set_ready(ready);
+		send(wrapperToServer_);
+	}
+
+	void Network::setGameSettings(const game::GameRulesConfig& gameRulesConfig) {
+		if (!isInsideRoom() || !isHost() || isReady()) {
+			return;
+		}
+		wrapperToServer_.Clear();
+		fromCppToProto(gameRulesConfig, *wrapperToServer_.mutable_set_game_settings()->mutable_game_rules());
+		send(wrapperToServer_);
 	}
 
 	void Network::joinGameRoom(const network::GameRoomId& gameRoomId) {
@@ -241,6 +273,35 @@ namespace app::cnetwork {
 		return client_->isConnected();
 	}
 
+	bool Network::isHost() const {
+		return isInsideRoom() && clientId_ && clientId_ == hostClientId_;
+	}
+
+	bool Network::isReady() const {
+		if (auto it = clientReady_.find(clientId_); it != clientReady_.end()) {
+			return it->second;
+		}
+		return false;
+	}
+
+	bool Network::allGuestsReady() const {
+		return std::all_of(clientReady_.begin(), clientReady_.end(), [](const auto& state) {
+			return state.second;
+		});
+	}
+
+	const network::ClientId& Network::getHostClientId() const {
+		return hostClientId_;
+	}
+
+	const std::map<network::ClientId, bool>& Network::getClientReady() const {
+		return clientReady_;
+	}
+
+	const game::GameRulesConfig& Network::getGameRulesConfig() const {
+		return gameRulesConfig_;
+	}
+
 	asio::awaitable<void> Network::run(std::shared_ptr<Network> network) try {
 		while (network->running_) {
 			// Connect to server
@@ -261,6 +322,13 @@ namespace app::cnetwork {
 				co_await nextMessage(network);
 				if (network->wrapperFromServer_.has_game_looby()) {
 					network->handleGameLooby(network->wrapperFromServer_.game_looby());
+				}
+				if (network->wrapperFromServer_.has_game_room_settings()) {
+					network->handleGameRoomSettings(network->wrapperFromServer_.game_room_settings());
+				}
+				if (network->wrapperFromServer_.has_game_room_closed()) {
+					network->handleGameRoomClosed();
+					break;
 				}
 				if (network->wrapperFromServer_.has_game_room_joined()) {
 					network->handleGameRoomJoined(network->wrapperFromServer_.game_room_joined());
@@ -309,6 +377,10 @@ namespace app::cnetwork {
 				if (network->wrapperFromServer_.has_leave_game_room()) {
 					network->handleLeaveGameRoom(network->wrapperFromServer_.leave_game_room());
 				}
+				if (network->wrapperFromServer_.has_game_room_closed()) {
+					network->handleGameRoomClosed();
+					break;
+				}
 			}
 		}
 		co_return;
@@ -325,6 +397,8 @@ namespace app::cnetwork {
 		network->aiBySlotIndex_.clear();
 		network->aiMovementStyleBySlotIndex_.clear();
 		network->aiDepthBySlotIndex_.clear();
+		network->clientReady_.clear();
+		network->hostClientId_ = {};
 		network->connections_.clear();
 		network->players_.clear();
 	}
@@ -407,24 +481,26 @@ namespace app::cnetwork {
 
 	void Network::handleGameRoomJoined(const tp_s2c::GameRoomJoined& gameRoomJoined) {
 		spdlog::info("[Network] GameRoomJoined: {}, client id: {}", gameRoomJoined.game_room_id(), gameRoomJoined.client_id());
+		const bool joiningRoom = !isInsideRoom();
 		gameRoomId_ = gameRoomJoined.game_room_id();
-		auto clientId = gameRoomJoined.client_id();
-		if (!clientId_) {
+		if (joiningRoom) {
 			clientId_ = gameRoomJoined.client_id();
-		}
-		if (clientId_ == clientId) {
 			networkEvent(JoinGameRoomEvent{
 				.clientId = clientId_,
 			});
 		}
 		networkEvent(GameRoomEvent{
-			.gameRoomClients = extractGameRoomClients(gameRoomJoined.game_room_clients())
+			.gameRoomClients = extractGameRoomClients(gameRoomJoined.game_room_clients()),
+			.hostClientId = gameRoomJoined.game_looby().host_client_id(),
+			.clientReady = extractClientReady(gameRoomJoined.game_looby())
 		});
 
 		handleGameLooby(gameRoomJoined.game_looby());
 	}
 
 	void Network::handleGameLooby(const tp_s2c::GameLooby& gameLooby) {
+		hostClientId_ = gameLooby.host_client_id();
+		clientReady_ = extractClientReady(gameLooby);
 		networkSlots_.clear();
 		int index = 0;
 		for (const auto& tpSlot : gameLooby.slots()) {
@@ -460,6 +536,33 @@ namespace app::cnetwork {
 			++index;
 		}
 		index = 0;
+		networkEvent(GameRoomEvent{
+			.hostClientId = hostClientId_,
+			.clientReady = clientReady_
+		});
+	}
+
+	void Network::handleGameRoomSettings(const tp_s2c::GameRomeSettings& gameRoomSettings) {
+		if (gameRoomSettings.has_game_rules()) {
+			if (gameRoomSettings.game_rules().has_default_game_rules()) {
+				gameRulesConfig_ = game::DefaultGameRules::Config{
+					.startLevel = game::clampStartLevel(gameRoomSettings.game_rules().default_game_rules().start_level())
+				};
+			} else if (gameRoomSettings.game_rules().has_survival_game_rules()) {
+				gameRulesConfig_ = game::SurvivalGameRules::Config{
+					.startLevel = game::clampStartLevel(gameRoomSettings.game_rules().survival_game_rules().start_level())
+				};
+			}
+		}
+		networkEvent(game::GameRoomConfigEvent{.gameRulesConfig = gameRulesConfig_});
+	}
+
+	void Network::handleGameRoomClosed() {
+		gameRoomId_ = {};
+		networkSlots_.clear();
+		clientReady_.clear();
+		hostClientId_ = {};
+		networkEvent(NetworkErrorEvent{.insideGameRoom = true});
 	}
 
 	void Network::handleConnections(const tp_s2c::Connections& connections) {
@@ -679,7 +782,9 @@ namespace app::cnetwork {
 			});
 		}
 		networkEvent(GameRoomEvent{
-			.gameRoomClients = extractGameRoomClients(leaveGameRoom.game_room_clients())
+			.gameRoomClients = extractGameRoomClients(leaveGameRoom.game_room_clients()),
+			.hostClientId = hostClientId_,
+			.clientReady = clientReady_
 		});
 	}
 

@@ -73,6 +73,22 @@ namespace network {
 			}
 		}
 
+		void normalizeGameRules(tp::GameRules& gameRules) {
+			constexpr int MaxLevel{40};
+			constexpr int LinesPerLevel{10};
+			if (gameRules.has_default_game_rules()) {
+				auto* rules = gameRules.mutable_default_game_rules();
+				rules->set_start_level(std::clamp(rules->start_level(), 0, MaxLevel));
+				rules->set_lines_per_level(LinesPerLevel);
+				rules->set_max_level(MaxLevel);
+			} else if (gameRules.has_survival_game_rules()) {
+				auto* rules = gameRules.mutable_survival_game_rules();
+				rules->set_start_level(std::clamp(rules->start_level(), 0, MaxLevel));
+				rules->set_lines_per_level(LinesPerLevel);
+				rules->set_max_level(MaxLevel);
+			}
+		}
+
 	}
 
 	GameRoom::GameRoom()
@@ -146,6 +162,23 @@ namespace network {
 		sendToAllClients(server, wrapperToClient_);
 
 		connectedClients_ = connectedClients;
+		clientReady_.erase(clientId);
+		for (auto& slot : playerSlots_) {
+			if (slot.type == SlotType::Remote && slot.clientId == clientId) {
+				slot = Slot{.type = SlotType::Open};
+			}
+		}
+		broadcastLobby(server);
+	}
+
+	void GameRoom::close(Server& server) {
+		wrapperToClient_.Clear();
+		wrapperToClient_.mutable_game_room_closed();
+		sendToAllClients(server, wrapperToClient_);
+	}
+
+	bool GameRoom::isHost(const ClientId& clientId) const {
+		return hostClientId_ == clientId;
 	}
 
 	void GameRoom::sendPause(Server& server, bool pause) {
@@ -186,6 +219,12 @@ namespace network {
 		if (wrapperFromClient.has_start_game()) {
 			handleStartGame(server, clientId, wrapperFromClient.start_game());
 		}
+		if (wrapperFromClient.has_set_ready()) {
+			handleSetReady(server, clientId, wrapperFromClient.set_ready());
+		}
+		if (wrapperFromClient.has_set_game_settings()) {
+			handleSetGameSettings(server, clientId, wrapperFromClient.set_game_settings());
+		}
 		if (wrapperFromClient.has_board_move()) {
 			handleBoardMove(server, clientId, wrapperFromClient.board_move());
 		}
@@ -209,6 +248,11 @@ namespace network {
 	}
 
 	void GameRoom::handlePlayerSlot(Server& server, const ClientId& clientId, const tp_c2s::PlayerSlot& tpPlayerSlot) {
+		if (clientReady_[clientId]) {
+			broadcastLobby(server);
+			return;
+		}
+
 		int index = tpPlayerSlot.index();
 
 		if (index < 0 || index >= playerSlots_.size()) {
@@ -228,12 +272,12 @@ namespace network {
 					.type = SlotType::Remote
 				};
 			}
+			if (isHost(clientId)) {
+				resetGuestReadiness();
+			}
 		}
 
-		wrapperToClient_.Clear();
-		auto tpGameLooby = wrapperToClient_.mutable_game_looby();
-		addPlayerSlotsToGameLooby(*tpGameLooby, playerSlots_);
-		sendToAllClients(server, wrapperToClient_);
+		broadcastLobby(server);
 	}
 
 	void GameRoom::handleGameCommand(Server& server, const tp_c2s::GameCommand& gameCommand) {
@@ -244,33 +288,28 @@ namespace network {
 	}
 
 	void GameRoom::handleStartGame(Server& server, const ClientId& clientId, const tp_c2s::StartGame& startGame) {
+		if (!startGame.ready() || !isHost(clientId) || !allGuestsReady()) {
+			spdlog::warn("[GameRoom] Client {} is not allowed to start this game.", clientId);
+			return;
+		}
 		const auto playerCount = std::ranges::count_if(playerSlots_, [](const Slot& slot) {
 			return slot.type == SlotType::Remote;
 		});
-		if (startGame.game_rules().has_survival_game_rules() && playerCount < 2) {
+		if (gameRules_.has_survival_game_rules() && playerCount < 2) {
 			spdlog::warn("[GameRoom] Survival requires at least two players.");
 			return;
 		}
 
-		constexpr int MaxLevel{40};
-		constexpr int LinesPerLevel{10};
 		auto createGame = wrapperToClient_.mutable_create_game();
 		createGame->set_width(10);
 		createGame->set_height(24);
-		gameRules_.CopyFrom(startGame.game_rules());
 		int startLevel{0};
 		if (gameRules_.has_default_game_rules()) {
 			auto* rules = gameRules_.mutable_default_game_rules();
-			startLevel = std::clamp(rules->start_level(), 0, MaxLevel);
-			rules->set_start_level(startLevel);
-			rules->set_lines_per_level(LinesPerLevel);
-			rules->set_max_level(MaxLevel);
+			startLevel = rules->start_level();
 		} else if (gameRules_.has_survival_game_rules()) {
 			auto* rules = gameRules_.mutable_survival_game_rules();
-			startLevel = std::clamp(rules->start_level(), 0, MaxLevel);
-			rules->set_start_level(startLevel);
-			rules->set_lines_per_level(LinesPerLevel);
-			rules->set_max_level(MaxLevel);
+			startLevel = rules->start_level();
 		}
 		createGame->mutable_game_rules()->CopyFrom(gameRules_);
 
@@ -291,6 +330,28 @@ namespace network {
 			}
 		}
 		sendToAllClients(server, wrapperToClient_);
+	}
+
+	void GameRoom::handleSetReady(Server& server, const ClientId& clientId, const tp_c2s::SetReady& setReady) {
+		if (!clientReady_.contains(clientId)) {
+			return;
+		}
+		clientReady_[clientId] = setReady.ready();
+		broadcastLobby(server);
+	}
+
+	void GameRoom::handleSetGameSettings(Server& server, const ClientId& clientId, const tp_c2s::SetGameSettings& setGameSettings) {
+		if (!isHost(clientId) || clientReady_.at(clientId)
+			|| (!setGameSettings.game_rules().has_default_game_rules() && !setGameSettings.game_rules().has_survival_game_rules())) {
+			return;
+		}
+		gameRules_.CopyFrom(setGameSettings.game_rules());
+		normalizeGameRules(gameRules_);
+		for (auto& [_, ready] : clientReady_) {
+			ready = false;
+		}
+		broadcastGameRoomSettings(server);
+		broadcastLobby(server);
 	}
 
 	void GameRoom::handleBoardMove(Server& server, const ClientId& clientId, const tp_c2s::BoardMove& boardMove) {
@@ -365,6 +426,10 @@ namespace network {
 			.connectionId = connectionIds_.front()
 		});
 		connectionIds_.pop_front();
+		if (!hostClientId_) {
+			hostClientId_ = clientId;
+		}
+		clientReady_[clientId] = false;
 
 		auto gameRoomJoined = wrapperToClient_.mutable_game_room_joined();
 		fromCppToProto(gameRoomId_, *gameRoomJoined->mutable_game_room_id());
@@ -372,19 +437,34 @@ namespace network {
 		fromCppToProto(connectedClients_ , *gameRoomJoined->mutable_game_room_clients());
 		
 		addPlayerSlotsToGameLooby(*gameRoomJoined->mutable_game_looby(), playerSlots_);
+		auto* gameLooby = gameRoomJoined->mutable_game_looby();
+		fromCppToProto(hostClientId_, *gameLooby->mutable_host_client_id());
+		for (const auto& [readyClientId, ready] : clientReady_) {
+			auto* readyState = gameLooby->add_client_ready_states();
+			fromCppToProto(readyClientId, *readyState->mutable_client_id());
+			readyState->set_ready(ready);
+		}
 
 		sendToAllClients(server, wrapperToClient_);
+		broadcastGameRoomSettings(server);
 	}
 
 	void GameRoom::handleLeaveGameRoom(Server& server, const ClientId& clientId, const tp_c2s::LeaveGameRoom& leaveGameRoom) {
 		if (auto it = findClient(connectedClients_, clientId); it != connectedClients_.end()) {
 			connectedClients_.erase(it);
+			clientReady_.erase(clientId);
+			for (auto& slot : playerSlots_) {
+				if (slot.type == SlotType::Remote && slot.clientId == clientId) {
+					slot = Slot{.type = SlotType::Open};
+				}
+			}
 
 			wrapperToClient_.Clear();
 			auto leaveGameRoom = wrapperToClient_.mutable_leave_game_room();
 			fromCppToProto(gameRoomId_, *leaveGameRoom->mutable_game_room_id());
 			fromCppToProto(clientId, *leaveGameRoom->mutable_client_id());
 			sendToAllClients(server, wrapperToClient_);
+			broadcastLobby(server);
 		} else {
 			spdlog::error("Client {} not found in connected clients", clientId);
 		}
@@ -393,11 +473,18 @@ namespace network {
 	void GameRoom::removeClientFromGameRoom(Server& server, const ClientId& clientId) {
 		if (auto it = findClient(connectedClients_, clientId); it != connectedClients_.end()) {
 			connectedClients_.erase(it);
+			clientReady_.erase(clientId);
+			for (auto& slot : playerSlots_) {
+				if (slot.type == SlotType::Remote && slot.clientId == clientId) {
+					slot = Slot{.type = SlotType::Open};
+				}
+			}
 			
 			wrapperToClient_.Clear();
 			auto removeClient = wrapperToClient_.mutable_remove_client();
 			fromCppToProto(clientId, *removeClient->mutable_client_id());
 			sendToAllClients(server, wrapperToClient_);
+			broadcastLobby(server);
 		} else {
 			spdlog::error("Client {} not found in connected clients", clientId);
 		}
@@ -414,6 +501,41 @@ namespace network {
 			return true;
 		}
 		return slot.type == SlotType::Open;
+	}
+
+	void GameRoom::broadcastLobby(Server& server) {
+		wrapperToClient_.Clear();
+		auto* gameLooby = wrapperToClient_.mutable_game_looby();
+		addPlayerSlotsToGameLooby(*gameLooby, playerSlots_);
+		fromCppToProto(hostClientId_, *gameLooby->mutable_host_client_id());
+		for (const auto& [clientId, ready] : clientReady_) {
+			auto* readyState = gameLooby->add_client_ready_states();
+			fromCppToProto(clientId, *readyState->mutable_client_id());
+			readyState->set_ready(ready);
+		}
+		sendToAllClients(server, wrapperToClient_);
+	}
+
+	void GameRoom::broadcastGameRoomSettings(Server& server) {
+		wrapperToClient_.Clear();
+		auto* settings = wrapperToClient_.mutable_game_room_settings();
+		settings->set_max_player_count(static_cast<int>(playerSlots_.size()));
+		settings->mutable_game_rules()->CopyFrom(gameRules_);
+		sendToAllClients(server, wrapperToClient_);
+	}
+
+	void GameRoom::resetGuestReadiness() {
+		for (auto& [clientId, ready] : clientReady_) {
+			if (!isHost(clientId)) {
+				ready = false;
+			}
+		}
+	}
+
+	bool GameRoom::allGuestsReady() const {
+		return std::ranges::all_of(clientReady_, [](const auto& state) {
+			return state.second;
+		});
 	}
 
 }

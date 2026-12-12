@@ -18,6 +18,7 @@
 #include <asio.hpp>
 
 #include <chrono>
+#include <map>
 
 namespace app {
 
@@ -52,7 +53,7 @@ namespace app::cnetwork {
 
 		const network::GameRoomId& getGameRoomId() const;
 
-		void startGame(const game::GameRulesConfig& gameRulesConfig);
+		void startGame();
 
 		void sendPause(bool pause);
 
@@ -64,6 +65,10 @@ namespace app::cnetwork {
 
 		void setPlayerSlot(const game::PlayerSlot& playerSlot, int index);
 
+		void setReady(bool ready);
+
+		void setGameSettings(const game::GameRulesConfig& gameRulesConfig);
+
 		void joinGameRoom(const network::GameRoomId& gameRoomId);
 
 		bool isInsideRoom() const;
@@ -73,6 +78,18 @@ namespace app::cnetwork {
 		void requestGameRoomList();
 
 		bool isConnected() const;
+
+		bool isHost() const;
+
+		bool isReady() const;
+
+		bool allGuestsReady() const;
+
+		const network::ClientId& getHostClientId() const;
+
+		const std::map<network::ClientId, bool>& getClientReady() const;
+
+		const game::GameRulesConfig& getGameRulesConfig() const;
 
 	private:
 		void reconnect();
@@ -90,6 +107,10 @@ namespace app::cnetwork {
 		void handleGameRoomJoined(const tp_s2c::GameRoomJoined& gameRoomJoined);
 
 		void handleGameLooby(const tp_s2c::GameLooby& gameLooby);
+
+		void handleGameRoomSettings(const tp_s2c::GameRomeSettings& gameRoomSettings);
+
+		void handleGameRoomClosed();
 
 		void handleConnections(const tp_s2c::Connections& connections);
 
@@ -147,6 +168,9 @@ namespace app::cnetwork {
 		network::ClientId clientId_;
 		asio::high_resolution_timer timer_;
 		bool public_ = false;
+		network::ClientId hostClientId_;
+		std::map<network::ClientId, bool> clientReady_;
+		game::GameRulesConfig gameRulesConfig_ = game::DefaultGameRules::Config{};
 	};
 
 }

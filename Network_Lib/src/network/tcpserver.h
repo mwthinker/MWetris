@@ -3,15 +3,8 @@
 
 #include "servercore.h"
 #include "asio.h"
-#include "protobufmessage.h"
-#include "protobufmessagequeue.h"
-#include "tcpclient.h"
-
-#include <mw/signal.h>
 
 #include <memory>
-#include <string>
-#include <queue>
 
 namespace network {
 

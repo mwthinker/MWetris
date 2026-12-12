@@ -37,6 +37,14 @@ message StartGame {
 	tp.GameRules game_rules = 2;
 }
 
+message SetReady {
+	bool ready = 1;
+}
+
+message SetGameSettings {
+	tp.GameRules game_rules = 1;
+}
+
 message JoinGameRoom {
 	tp.GameRoomId game_room_id = 1;
 }
@@ -100,4 +108,6 @@ message Wrapper {
 	LeaveGameRoom leave_game_room = 13;
 	RemoveClient remove_client = 14;
 	RequestGameRoomList request_game_room_list = 15;
+	SetReady set_ready = 16;
+	SetGameSettings set_game_settings = 17;
 }

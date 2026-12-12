@@ -36,6 +36,10 @@ namespace network {
 
 		void disconnect(Server& server, const ClientId& clientId);
 
+		void close(Server& server);
+
+		bool isHost(const ClientId& clientId) const;
+
 		void sendPause(Server& server, bool pause);
 
 		bool isPaused() const;
@@ -52,6 +56,10 @@ namespace network {
 		void handleGameCommand(Server& server, const tp_c2s::GameCommand& gameCommand);
 
 		void handleStartGame(Server& server, const ClientId& clientId, const tp_c2s::StartGame& createServerGame);
+
+		void handleSetReady(Server& server, const ClientId& clientId, const tp_c2s::SetReady& setReady);
+
+		void handleSetGameSettings(Server& server, const ClientId& clientId, const tp_c2s::SetGameSettings& setGameSettings);
 
 		void handleBoardMove(Server& server, const ClientId& clientId, const tp_c2s::BoardMove& boardMove);
 
@@ -75,11 +83,21 @@ namespace network {
 
 		void sendJoinGameRoom(Server& server, const ClientId& clientId);
 
+		void broadcastLobby(Server& server);
+
+		void broadcastGameRoomSettings(Server& server);
+
+		void resetGuestReadiness();
+
+		bool allGuestsReady() const;
+
 		std::string name_;
 		GameRoomId gameRoomId_;
 
 		std::vector<Slot> playerSlots_;
 		std::vector<GameRoomClient> connectedClients_;
+		ClientId hostClientId_;
+		std::map<ClientId, bool> clientReady_;
 		bool paused_ = false;
 		bool isPublic_ = false;
 

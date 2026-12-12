@@ -73,7 +73,7 @@ namespace app {
 
 		void draw(int width, int height, double deltaTime);
 
-		void startNetworkGame(const game::GameRulesConfig& gameRulesConfig, int w, int h);
+		void startNetworkGame();
 
 		void startLocalGame(const game::GameRulesConfig& gameRulesConfig, const std::vector<game::PlayerPtr>& players);
 		bool isPaused() const;
@@ -107,6 +107,18 @@ namespace app {
 		void leaveGameRoom();
 
 		void setPlayerSlot(const game::PlayerSlot& playerSlot, int slot);
+
+		void setReady(bool ready);
+
+		bool isNetworkHost() const;
+
+		bool isNetworkReady() const;
+
+		bool areNetworkGuestsReady() const;
+
+		const std::map<network::ClientId, bool>& getNetworkClientReady() const;
+
+		const game::GameRulesConfig& getGameRulesConfig() const;
 
 		int getNbrOfPlayers() const;
 
