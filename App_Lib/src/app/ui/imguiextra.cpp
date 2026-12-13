@@ -274,7 +274,7 @@ namespace ImGui {
 		}
 
 		float deviceLabelSpacing(float fontSize) {
-			return fontSize * 0.15f;
+			return fontSize * 0.3f;
 		}
 
 		bool deviceSelectable(const app::game::Device& device, bool selected) {

@@ -16,7 +16,7 @@ namespace app::ui::scene {
 		ImGui::TextUnformatted("Controls");
 		ImGui::PopFont();
 		ImGui::Separator();
-		controlsPresenter_->drawMenu();
+		controlsPresenter_->drawMenu(ImGui::GetStyle().FramePadding);
 		controlsPresenter_->drawProfileDialog();
 		controlsPresenter_->drawBindingDialog();
 	}

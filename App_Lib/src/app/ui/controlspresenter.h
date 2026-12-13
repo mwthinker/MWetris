@@ -6,7 +6,8 @@
 
 #include <memory>
 #include <string>
-#include <vector>
+
+struct ImVec2;
 
 namespace app {
 
@@ -25,7 +26,7 @@ namespace app::ui {
 	public:
 		ControlsPresenter(std::string windowName, std::shared_ptr<game::DeviceManager> deviceManager, std::shared_ptr<ControlProfiles> controlProfiles);
 
-		void drawMenu();
+		void drawMenu(ImVec2 selectorPadding);
 		void drawProfileDialog();
 		void drawBindingDialog();
 		void drawDeviceProfileSelection(const std::shared_ptr<game::Player>& player, float width);
@@ -57,17 +58,7 @@ namespace app::ui {
 		};
 
 		static const char* dialogTitle(ProfileDialogAction action);
-		
-		std::vector<game::DevicePtr> getConnectedDevices() const;
-		game::DevicePtr resolveDevice(const std::string& deviceGuid, const std::vector<game::DevicePtr>& connectedDevices, bool retainDisconnected) const;
-		
-		bool drawDeviceCombo(std::string& selectedDeviceGuid, const std::vector<game::DevicePtr>& connectedDevices, 
-			const char* label, bool retainDisconnected, bool selectFirstIfEmpty = true,
-			bool allowNoDevice = false) const;
-		
-		void drawAssignedProfileCombo(const std::string& deviceGuid, const char* label, std::string& error) const;
-		void drawPlayerProfileCombo(game::Player& player, const char* label) const;
-		
+
 		void openProfileDialog(ProfileDialogAction action, const InputProfile& profile,
 			std::string deviceGuid = {}, std::weak_ptr<game::Player> player = {});
 		void closeProfileDialog();

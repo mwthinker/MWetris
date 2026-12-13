@@ -14,7 +14,7 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
+#include <span>
 
 namespace app::ui {
 
@@ -32,94 +32,81 @@ namespace app::ui {
 		return "Control profile";
 	}
 
-	std::vector<game::DevicePtr> ControlsPresenter::getConnectedDevices() const {
-		return deviceManager_->getAllDevicesAvailable();
-	}
+	namespace {
+		struct SelectorOptions {
+			float width;
+			const char* emptyProfile;
+			ImFont* labelFont = nullptr;
+			bool allowNoDevice = false;
+			float labelWidth = 0.f;
+			bool duplicateBuiltIn = false;
+		};
 
-	game::DevicePtr ControlsPresenter::resolveDevice(const std::string& deviceGuid, const std::vector<game::DevicePtr>& connectedDevices, 
-		bool retainDisconnected) const {
+		enum class SelectorAction { None, ConfigureDevice, ConfigureProfile };
 
-		auto connected = std::ranges::find_if(connectedDevices, [&](const game::DevicePtr& device) {
-			return device->getGuid() == deviceGuid;
-		});
-		if (connected != connectedDevices.end()) {
-			return *connected;
-		}
-		return retainDisconnected ? deviceManager_->findDevice(deviceGuid) : nullptr;
-	}
-
-	bool ControlsPresenter::drawDeviceCombo(std::string& selectedDeviceGuid, const std::vector<game::DevicePtr>& connectedDevices,
-		const char* label, bool retainDisconnected, bool selectFirstIfEmpty, bool allowNoDevice) const {
-
-		auto selectedDevice = resolveDevice(selectedDeviceGuid, connectedDevices, retainDisconnected);
-		const auto previousGuid = selectedDeviceGuid;
-		ImGui::DeviceCombo(label, connectedDevices, selectedDevice, "No connected devices", selectFirstIfEmpty, allowNoDevice);
-		selectedDeviceGuid = selectedDevice ? selectedDevice->getGuid() : std::string{};
-		return selectedDeviceGuid != previousGuid;
-	}
-
-	void ControlsPresenter::drawAssignedProfileCombo(
-		const std::string& deviceGuid,
-		const char* label,
-		std::string& error) const {
-		if (deviceGuid.empty()) {
-			ImGui::BeginDisabled();
-			ImGui::ComboScoped(label, "No device", []() {});
-			ImGui::EndDisabled();
-			return;
-		}
-
-		auto selectedProfileId = controlProfiles_->getAssignedProfileId(deviceGuid);
-		auto selectedProfile = controlProfiles_->getProfile(selectedProfileId);
-		const auto profiles = controlProfiles_->getProfiles();
-		std::optional<ProfileId> requestedProfileId;
-		ImGui::ComboScoped(label, selectedProfile ? selectedProfile->name.c_str() : "Unknown profile", [&]() {
-			for (const auto& profile : profiles) {
-				ImGui::PushID(profile.id.value.c_str());
-				bool isSelected = selectedProfileId == profile.id;
-				if (ImGui::Selectable(profile.name.c_str(), isSelected)) {
-					requestedProfileId = profile.id;
+		SelectorAction drawDeviceProfileSelector(const SelectorOptions& options, std::span<const game::DevicePtr> devices,
+			game::DevicePtr& device, const ControlProfiles& profiles, auto&& selectDevice, auto&& getProfileId, auto&& selectProfile) {
+			const float buttonWidth = ImGui::GetFrameHeight();
+			const float reserved = buttonWidth + ImGui::GetStyle().ItemSpacing.x;
+			const float controlX = ImGui::GetCursorPosX() + options.labelWidth;
+			auto beginRow = [&](const char* section, const char* label) {
+				if (options.labelWidth > 0.f) {
+					ImGui::SeparatorText(section);
+					ImGui::AlignTextToFramePadding();
 				}
-				if (isSelected) {
-					ImGui::SetItemDefaultFocus();
+				if (options.labelFont) ImGui::PushFont(options.labelFont, 0.f);
+				ImGui::TextUnformatted(label);
+				if (options.labelFont) ImGui::PopFont();
+				if (options.labelWidth > 0.f) ImGui::SameLine(controlX);
+				ImGui::SetNextItemWidth(std::max(1.f, options.width - options.labelWidth - reserved));
+			};
+			auto actionButton = [&](const char* id, bool enabled, const char* tooltip) {
+				ImGui::SameLine();
+				ImGui::BeginDisabled(!enabled);
+				ImGui::PushFont(Configuration::getInstance().getImGuiDefaultFont(), 0.f);
+				const bool clicked = ImGui::Button(id, {buttonWidth, 0.f});
+				ImGui::PopFont();
+				ImGui::EndDisabled();
+				if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+					ImGui::SetTooltip("%s", tooltip);
 				}
-				ImGui::PopID();
+				return clicked;
+			};
+
+			SelectorAction action = SelectorAction::None;
+			beginRow("Device", "Device");
+			if (ImGui::DeviceCombo("##Device", devices, device, "No connected devices", !options.allowNoDevice, options.allowNoDevice)) {
+				selectDevice(device);
 			}
-		});
-
-		if (requestedProfileId) {
-			auto result = controlProfiles_->assignProfile(deviceGuid, *requestedProfileId);
-			error = result ? std::string{} : result.error().message;
-		}
-	}
-
-	void ControlsPresenter::drawPlayerProfileCombo(game::Player& player, const char* label) const {
-		auto selectedProfileId = player.getProfileId();
-		if (!selectedProfileId) {
-			ImGui::BeginDisabled();
-			ImGui::ComboScoped(label, "No controls", []() {});
-			ImGui::EndDisabled();
-			return;
-		}
-
-		auto selectedProfile = controlProfiles_->getProfile(*selectedProfileId);
-		const auto& profiles = controlProfiles_->getProfiles();
-		std::optional<ProfileId> requestedProfileId;
-		ImGui::ComboScoped(label, selectedProfile ? selectedProfile->name.c_str() : "Unknown profile", [&]() {
-			for (const auto& profile : profiles) {
-				ImGui::PushID(profile.id.value.c_str());
-				bool isSelected = *selectedProfileId == profile.id;
-				if (ImGui::Selectable(profile.name.c_str(), isSelected)) {
-					requestedProfileId = profile.id;
-				}
-				if (isSelected) {
-					ImGui::SetItemDefaultFocus();
-				}
-				ImGui::PopID();
+			if (actionButton(ICON_FA_WRENCH "##ConfigureDevice", device && device->isConnected(), "Configure controls")) {
+				action = SelectorAction::ConfigureDevice;
 			}
-		});
-		if (requestedProfileId) {
-			player.setProfileId(*requestedProfileId);
+
+			beginRow("Movement profile", "Profile");
+			const auto selectedId = getProfileId();
+			const auto selected = selectedId ? profiles.getProfile(*selectedId) : std::nullopt;
+			const char* preview = selected ? selected->name.c_str() : (selectedId ? "Unknown profile" : options.emptyProfile);
+			std::optional<ProfileId> requested;
+			ImGui::BeginDisabled(!selectedId);
+			ImGui::ComboScoped("##Profile", preview, [&]() {
+				for (const auto& profile : profiles.getProfiles()) {
+					ImGui::PushID(profile.id.value.c_str());
+					const bool current = selectedId == profile.id;
+					if (ImGui::Selectable(profile.name.c_str(), current)) {
+						requested = profile.id;
+					}
+					if (current) ImGui::SetItemDefaultFocus();
+					ImGui::PopID();
+				}
+			});
+			ImGui::EndDisabled();
+			if (requested) selectProfile(*requested);
+			const bool builtIn = selected && selected->builtIn;
+			const char* tooltip = builtIn ? (options.duplicateBuiltIn ? "Duplicate built-in profile" : "Duplicate this profile to edit it") : "Edit profile";
+			if (actionButton(ICON_FA_WRENCH "##ConfigureProfile", selected && (!builtIn || options.duplicateBuiltIn), tooltip)) {
+				action = SelectorAction::ConfigureProfile;
+			}
+			return action;
 		}
 	}
 
@@ -185,21 +172,38 @@ namespace app::ui {
 		, controlProfiles_{std::move(controlProfiles)} {
 	}
 
-	void ControlsPresenter::drawMenu() {
-		auto connectedDevices = getConnectedDevices();
-
-		ImGui::PushItemWidth(180.f * ImGui::GetUiScale());
-		ImGui::TextUnformatted("Configure controls for");
-		if (drawDeviceCombo(
-			selectedOptionsDeviceGuid_,
-			connectedDevices,
-			"##ControlsDevice",
-			false)) {
+	void ControlsPresenter::drawMenu(ImVec2 selectorPadding) {
+		const auto devices = deviceManager_->getAllDevicesAvailable();
+		const auto current = std::ranges::find_if(devices, [&](const auto& device) {
+			return device->getGuid() == selectedOptionsDeviceGuid_;
+		});
+		game::DevicePtr selectedDevice = current == devices.end() ? nullptr : *current;
+		if (!selectedDevice && !selectedOptionsDeviceGuid_.empty()) {
+			selectedOptionsDeviceGuid_.clear();
 			optionsError_.clear();
 		}
-		ImGui::TextUnformatted("Movement profile");
-		drawAssignedProfileCombo(selectedOptionsDeviceGuid_, "##MovementProfile", optionsError_);
-		ImGui::PopItemWidth();
+		const float width = ImGui::GetContentRegionAvail().x;
+		const float labelWidth = std::min(165.f * ImGui::GetUiScale() + 3.f * ImGui::GetStyle().CellPadding.x, width * 0.35f);
+		const SelectorOptions options{
+			.width = width,
+			.emptyProfile = "No device",
+			.labelWidth = labelWidth,
+		};
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, selectorPadding);
+		const auto action = drawDeviceProfileSelector(options, devices, selectedDevice, *controlProfiles_,
+			[&](const game::DevicePtr& device) {
+				selectedOptionsDeviceGuid_ = device->getGuid();
+				optionsError_.clear();
+			},
+			[&]() -> std::optional<ProfileId> {
+				if (!selectedDevice) return std::nullopt;
+				return controlProfiles_->getAssignedProfileId(selectedOptionsDeviceGuid_);
+			},
+			[&](const ProfileId& id) {
+				auto result = controlProfiles_->assignProfile(selectedOptionsDeviceGuid_, id);
+				optionsError_ = result ? std::string{} : result.error().message;
+			});
+		ImGui::PopStyleVar();
 
 		if (selectedOptionsDeviceGuid_.empty()) {
 			if (!optionsError_.empty()) {
@@ -210,18 +214,22 @@ namespace app::ui {
 
 		auto profileId = controlProfiles_->getAssignedProfileId(selectedOptionsDeviceGuid_);
 		auto profile = controlProfiles_->getProfile(profileId);
-		auto selectedDevice = resolveDevice(selectedOptionsDeviceGuid_, connectedDevices, false);
-		ImGui::BeginDisabled(!selectedDevice);
-		if (ImGui::MediumButton("Button mapping...")) {
+		if (action == SelectorAction::ConfigureDevice) {
 			openBindingDialog(selectedDevice);
 		}
-		ImGui::EndDisabled();
 		if (!profile) {
 			ImGui::SecondaryText("The assigned profile is unavailable.");
 			return;
 		}
-		ImGui::Text("DAS %d ms   ARR %d ms", profile->timing.dasMs, profile->timing.arrMs);
+		if (action == SelectorAction::ConfigureProfile) {
+			openProfileDialog(ProfileDialogAction::Edit, *profile);
+		}
+		const float controlX = ImGui::GetCursorPosX() + labelWidth;
+		ImGui::TextUnformatted("Timing");
+		ImGui::SameLine(controlX);
+		ImGui::Text("DAS: %d ms     ARR: %d ms", profile->timing.dasMs, profile->timing.arrMs);
 
+		ImGui::Indent(labelWidth);
 		if (ImGui::MediumButton("Duplicate")) {
 			openProfileDialog(
 				ProfileDialogAction::Duplicate,
@@ -230,14 +238,11 @@ namespace app::ui {
 		}
 		ImGui::SameLine();
 		ImGui::BeginDisabled(profile->builtIn);
-		if (ImGui::MediumButton("Edit")) {
-			openProfileDialog(ProfileDialogAction::Edit, *profile);
-		}
-		ImGui::SameLine();
 		if (ImGui::MediumButton("Delete")) {
 			openProfileDialog(ProfileDialogAction::Delete, *profile);
 		}
 		ImGui::EndDisabled();
+		ImGui::Unindent(labelWidth);
 		if (profile->builtIn) {
 			ImGui::SecondaryText("Built-in profiles can only be duplicated.");
 		}
@@ -506,7 +511,6 @@ namespace app::ui {
 
 	void ControlsPresenter::drawDeviceProfileSelection(const std::shared_ptr<game::Player>& player, float width) {
 		auto playerDevice = player->getDevice();
-		auto deviceGuid = playerDevice ? playerDevice->getGuid() : std::string{};
 		auto& configuration = Configuration::getInstance();
 		auto textColor = configuration.getPlayerCardTextColor().toImU32();
 		auto controlColor = configuration.getPreviewBackgroundColor().toImU32();
@@ -527,50 +531,35 @@ namespace app::ui {
 		ImGui::PushStyleColor(ImGuiCol_Button, controlColor);
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hoverColor);
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, activeColor);
-		ImGui::PushFont(configuration.getImGuiRegularSmallFont(), 0.f);
-		ImGui::TextUnformatted("Device");
-		ImGui::PopFont();
-		auto connectedDevices = getConnectedDevices();
-		const float buttonWidth = ImGui::GetFrameHeight();
-		const float comboWidth = std::max(1.f, width - buttonWidth - ImGui::GetStyle().ItemSpacing.x);
-		ImGui::PushItemWidth(comboWidth);
-		if (drawDeviceCombo(deviceGuid, connectedDevices, "##Device", true, false, true)) {
-			player->setDevice(deviceManager_->findDevice(deviceGuid));
-		}
-		ImGui::PopItemWidth();
-		ImGui::SameLine();
-		playerDevice = player->getDevice();
-		ImGui::BeginDisabled(!playerDevice || !playerDevice->isConnected());
-		if (ImGui::Button(ICON_FA_WRENCH "##ConfigureDevice", {buttonWidth, 0.f})) {
-			openBindingDialog(playerDevice);
-		}
-		ImGui::EndDisabled();
-		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-			ImGui::SetTooltip("Configure controls");
-		}
-		ImGui::PushFont(configuration.getImGuiRegularSmallFont(), 0.f);
-		ImGui::TextUnformatted("Profile");
-		ImGui::PopFont();
-		ImGui::PushItemWidth(comboWidth);
-		drawPlayerProfileCombo(*player, "##Profile");
-		ImGui::PopItemWidth();
-		ImGui::SameLine();
-		auto profileId = player->getProfileId();
-		auto profile = profileId ? controlProfiles_->getProfile(*profileId) : std::nullopt;
-		ImGui::BeginDisabled(!profile);
-		if (ImGui::Button(ICON_FA_WRENCH "##ConfigureProfile", {buttonWidth, 0.f}) && profile) {
-			openProfileDialog(
-				profile->builtIn ? ProfileDialogAction::Duplicate : ProfileDialogAction::Edit,
-				*profile,
-				playerDevice ? playerDevice->getGuid() : std::string{},
-				player);
-		}
-		ImGui::EndDisabled();
-		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-			ImGui::SetTooltip(profile && profile->builtIn ? "Duplicate built-in profile" : "Edit profile");
-		}
+		const SelectorOptions options{
+			.width = width,
+			.emptyProfile = "No controls",
+			.labelFont = configuration.getImGuiRegularSmallFont(),
+			.allowNoDevice = true,
+			.duplicateBuiltIn = true,
+		};
+		const auto action = drawDeviceProfileSelector(options, deviceManager_->getAllDevicesAvailable(), playerDevice, *controlProfiles_,
+			[&](const game::DevicePtr& device) {
+				if (device != player->getDevice()) {
+					player->setDevice(device);
+					playerDevice = player->getDevice();
+				}
+			},
+			[&]() { return player->getProfileId(); },
+			[&](const ProfileId& id) { player->setProfileId(id); });
 		ImGui::PopStyleColor(12);
 		ImGui::PopID();
+
+		if (action == SelectorAction::ConfigureDevice) {
+			openBindingDialog(playerDevice);
+		} else if (action == SelectorAction::ConfigureProfile) {
+			const auto profileId = player->getProfileId();
+			const auto profile = profileId ? controlProfiles_->getProfile(*profileId) : std::nullopt;
+			if (profile) {
+				openProfileDialog(profile->builtIn ? ProfileDialogAction::Duplicate : ProfileDialogAction::Edit,
+					*profile, playerDevice ? playerDevice->getGuid() : std::string{}, player);
+			}
+		}
 	}
 
 }

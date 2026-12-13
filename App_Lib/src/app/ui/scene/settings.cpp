@@ -615,8 +615,8 @@ namespace app::ui::scene {
 			drawAudioSettings();
 			break;
 		case Page::Controls:
-			ImGui::SeparatorText("Controls");
-			controlsPresenter_->drawMenu();
+			controlsPresenter_->drawMenu({4.f, 3.f});
+			ImGui::Spacing();
 			ImGui::SecondaryText("Control profile changes are saved immediately.");
 			break;
 		case Page::AiPlayers:
