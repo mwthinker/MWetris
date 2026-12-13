@@ -1,6 +1,7 @@
 #ifndef APP_GRAPHIC_IMGUIBOARD_H
 #define APP_GRAPHIC_IMGUIBOARD_H
 
+#include "boardeffects.h"
 #include "game/classicscorecomparison.h"
 #include "game/player.h"
 
@@ -70,6 +71,7 @@ namespace app::graphic {
 		};
 		
 		std::vector<Row> rows_;
+		BoardEffects effects_;
 		float height_ = 0.f;
 		glm::vec2 boardCenter_{};
 		glm::vec2 boardSize_{};

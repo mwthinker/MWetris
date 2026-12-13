@@ -114,6 +114,20 @@ namespace app {
 		};
 	}
 
+	void from_json(const json& j, BoardEffectsSettings& effects) {
+		effects.hardDropTrails = j.value("hardDropTrails", true);
+		effects.lineClearFlashes = j.value("lineClearFlashes", true);
+		effects.lineClearParticles = j.value("lineClearParticles", true);
+	}
+
+	void to_json(json& j, const BoardEffectsSettings& effects) {
+		j = {
+			{"hardDropTrails", effects.hardDropTrails},
+			{"lineClearFlashes", effects.lineClearFlashes},
+			{"lineClearParticles", effects.lineClearParticles}
+		};
+	}
+
 	struct Configuration::Impl {
 		std::string jsonPath;
 		std::string defaultsPath;
@@ -323,6 +337,7 @@ namespace {
 				.board = {
 					.borderSize = board.at("borderSize").get<float>(),
 					.showDownBlock = board.at("showDownBlock").get<bool>(),
+					.effects = board.value("effects", BoardEffectsSettings{}),
 					.colorScheme = board.value("colorScheme", "custom"),
 					.outerSquareColor = board.at("outerSquareColor").get<sdl::Color>(),
 					.innerSquareColor = board.at("innerSquareColor").get<sdl::Color>(),
@@ -423,6 +438,7 @@ namespace {
 			window["uiScale"] = settings.window.uiScale;
 			board["borderSize"] = settings.board.borderSize;
 			board["showDownBlock"] = settings.board.showDownBlock;
+			board["effects"] = settings.board.effects;
 			board["colorScheme"] = Configuration::detectColorScheme(settings.board);
 			board["outerSquareColor"] = settings.board.outerSquareColor;
 			board["innerSquareColor"] = settings.board.innerSquareColor;
@@ -1089,6 +1105,10 @@ namespace app {
 			return matchesColorScheme(settings, preset);
 		});
 		return found == ColorSchemePresets.end() ? "custom" : std::string{found->info.id};
+	}
+
+	BoardEffectsSettings Configuration::getBoardEffects() const {
+		return impl_->jsonObject.at("window").at("tetrisBoard").value("effects", BoardEffectsSettings{});
 	}
 
 	bool Configuration::isShowDownBlock() const {

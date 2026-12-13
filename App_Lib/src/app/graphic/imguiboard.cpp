@@ -122,6 +122,7 @@ namespace app::graphic {
 		, playerNumber_{imGuiBoard.playerNumber_}
 		, player_{imGuiBoard.player_}
 		, rows_{imGuiBoard.rows_}
+		, effects_{imGuiBoard.effects_}
 		, height_{imGuiBoard.height_}
 		, boardCenter_{imGuiBoard.boardCenter_}
 		, boardSize_{imGuiBoard.boardSize_}
@@ -144,6 +145,7 @@ namespace app::graphic {
 		playerNumber_ = imGuiBoard.playerNumber_;
 		player_ = imGuiBoard.player_;
 		rows_ = imGuiBoard.rows_;
+		effects_ = imGuiBoard.effects_;
 		height_ = imGuiBoard.height_;
 		boardCenter_ = imGuiBoard.boardCenter_;
 		boardSize_ = imGuiBoard.boardSize_;
@@ -163,12 +165,26 @@ namespace app::graphic {
 	void ImGuiBoard::handlePlayerBoardEvent(const game::PlayerBoardEvent& playerBoardEvent) {
 		if (auto tetrisBoardEvent = std::get_if<game::TetrisBoardEvent>(&playerBoardEvent)) {
 			handleGameBoardEvent(tetrisBoardEvent->event, tetrisBoardEvent->value);
+		} else if (const auto* move = std::get_if<game::UpdateMove>(&playerBoardEvent)) {
+			if (move->move == tetris::Move::DownGround) {
+				effects_.beginDrop(player_->getBlock());
+			}
+		} else if (std::holds_alternative<game::UpdateRestart>(playerBoardEvent)) {
+			effects_.reset();
+			rows_.clear();
 		}
 	}
 
 	void ImGuiBoard::handleGameBoardEvent(tetris::BoardEvent boardEvent, int nbr) {
 		switch (boardEvent) {
+			case tetris::BoardEvent::PlayerHardDroppedBlock:
+				effects_.finishDrop(player_->getBlock());
+				break;
+			case tetris::BoardEvent::BlockLocked:
+				effects_.finishLock();
+				break;
 			case tetris::BoardEvent::RowToBeRemoved:
+				effects_.clearRow(*player_, nbr);
 				for (int y = nbr; y < rows_.size(); ++y) {
 					rows_[y].y += 1;
 				}
@@ -252,6 +268,7 @@ namespace app::graphic {
 			drawBlock(player_->getBlockDown(), cursorPos, false, Configuration::getInstance().getDownBlockColor());
 		}
 		drawBlock(player_->getBlock(), cursorPos);
+		effects_.draw(cursorPos, boardSize_, squareSize_, static_cast<float>(deltaTime));
 		
 		ImGui::Dummy({squareSize_ * columns, squareSize_ * (rows - 2)});
 	}
@@ -352,17 +369,15 @@ namespace app::graphic {
 			boardSize_ = glm::vec2{columns * squareSize_, normalizedHeight * squareSize_};
 			boardCenter_ = glm::vec2{ImGui::GetCursorScreenPos()} + boardSize_ * 0.5f;
 			drawBorder(boardSize_.x, boardSize_.y, Configuration::getInstance().getBorderColor());
-			drawBoard(deltaTime);
+			drawBoard(pause.pause ? 0.0 : deltaTime);
 
 			const float sidebarWidth = NormalizedPreviewSize * squareSize_ - SidebarGap;
 			ImGui::SameLine(0.f, SidebarGap);
 			ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, SidebarRounding);
 			ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.f);
 			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, glm::vec2{SidebarPadding, SidebarPadding});
-			ImGui::PushStyleColor(ImGuiCol_ChildBg,
-				Configuration::getInstance().getSidebarBackgroundColor().toImU32());
-			ImGui::PushStyleColor(ImGuiCol_Border,
-				Configuration::getInstance().getSidebarBorderColor().toImU32());
+			ImGui::PushStyleColor(ImGuiCol_ChildBg, Configuration::getInstance().getSidebarBackgroundColor().toImU32());
+			ImGui::PushStyleColor(ImGuiCol_Border, Configuration::getInstance().getSidebarBorderColor().toImU32());
 			if (ImGui::BeginChild("Sidebar", {sidebarWidth, height_}, true,
 				ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
 				ImGui::PushFont(Configuration::getInstance().getImGuiSemiBoldFont(), 0.f);

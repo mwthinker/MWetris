@@ -17,6 +17,8 @@ set(SOURCES_LIB
 	src/app/audio/audioevent.h
 	src/app/graphic/gamecomponent.cpp
 	src/app/graphic/gamecomponent.h
+	src/app/graphic/boardeffects.cpp
+	src/app/graphic/boardeffects.h
 	src/app/graphic/imguiboard.cpp
 	src/app/graphic/imguiboard.h
 	

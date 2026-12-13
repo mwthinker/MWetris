@@ -91,6 +91,11 @@
 			"middleTextColor": "#33333380",
 			"middleTextBoxSize": 7,
 			"showDownBlock": true,
+			"effects": {
+				"hardDropTrails": true,
+				"lineClearFlashes": true,
+				"lineClearParticles": true
+			},
 			"downBlockColor": "#ffffff26"
 		}
 	},

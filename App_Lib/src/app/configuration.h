@@ -23,6 +23,14 @@
 #include <vector>
 
 namespace app {
+	struct BoardEffectsSettings {
+		bool hardDropTrails = true;
+		bool lineClearFlashes = true;
+		bool lineClearParticles = true;
+
+		bool operator==(const BoardEffectsSettings&) const = default;
+	};
+
 	using ControlProfilesLoadResult = std::expected<ControlProfilesState, std::string>;
 	using DeviceBindingsLoadResult = std::expected<std::vector<game::DeviceBinding>, std::string>;
 
@@ -71,6 +79,7 @@ namespace app {
 		struct BoardSettings {
 			float borderSize = 0.f;
 			bool showDownBlock = true;
+			BoardEffectsSettings effects;
 			std::string colorScheme = "custom";
 			sdl::Color outerSquareColor;
 			sdl::Color innerSquareColor;
@@ -240,6 +249,7 @@ namespace app {
 		float getTetrisBorderSize() const;
 
 		bool isShowDownBlock() const;
+		BoardEffectsSettings getBoardEffects() const;
 		sdl::Color getDownBlockColor() const;
 
 		int getWindowPositionX() const;

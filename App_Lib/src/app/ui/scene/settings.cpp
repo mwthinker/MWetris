@@ -231,6 +231,21 @@ namespace app::ui::scene {
 				}
 			});
 		}
+		if (ImGui::SemiBoldCollapsingHeader("Board effects", ImGuiTreeNodeFlags_DefaultOpen)) {
+			settingsTable("Board effects settings", [&]() {
+				auto& effects = draft_.board.effects;
+				const auto* defaultEffects = defaults ? &defaults->board.effects : nullptr;
+				settingRow("Hard drop trails", effects.hardDropTrails, defaultEffects ? &defaultEffects->hardDropTrails : nullptr, [&]() {
+					ImGui::Checkbox("##Value", &effects.hardDropTrails);
+				});
+				settingRow("Line clear flashes", effects.lineClearFlashes, defaultEffects ? &defaultEffects->lineClearFlashes : nullptr, [&]() {
+					ImGui::Checkbox("##Value", &effects.lineClearFlashes);
+				});
+				settingRow("Line clear particles", effects.lineClearParticles, defaultEffects ? &defaultEffects->lineClearParticles : nullptr, [&]() {
+					ImGui::Checkbox("##Value", &effects.lineClearParticles);
+				});
+			});
+		}
 		drawAiSelectors();
 		if (ImGui::SemiBoldCollapsingHeader("Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
 			controlsPresenter_->drawMenu();
