@@ -189,15 +189,18 @@ namespace app::graphic {
 
 		auto texture = getSprite(block.getBlockType());
 		drawList->PushTexture(Configuration::getInstance().getTextureAtlasBinding());
+		int unusedQuads = block.getSize();
+		drawList->PrimReserve(6 * unusedQuads, 4 * unusedQuads);
 		for (const auto& sq : block) {
 			auto x = pos.x + sq.column * squareSize_ + delta.x;
 			auto y = pos.y - (sq.row + 1) * squareSize_ + delta.y;
 			
 			if (sq.row < player_->getRows() - 2) {
-				drawList->PrimReserve(6, 4);
 				addImageQuad(texture, {x, y}, glm::vec2{squareSize_, squareSize_}, color);
+				--unusedQuads;
 			}
 		}
+		drawList->PrimUnreserve(6 * unusedQuads, 4 * unusedQuads);
 		drawList->PopTexture();
 	}
 
@@ -276,10 +279,14 @@ namespace app::graphic {
 
 		auto drawList = ImGui::GetWindowDrawList();
 
-		rows_.resize(player_->getRows() - 2);
+		const int visibleRows = player_->getRows() - 2;
+		const int columns = player_->getColumns();
+		rows_.resize(visibleRows);
 
 		drawList->PushTexture(Configuration::getInstance().getTextureAtlasBinding());
-		for (int i = 0; i < player_->getRows() - 2; ++i) {
+		int unusedQuads = visibleRows * columns;
+		drawList->PrimReserve(6 * unusedQuads, 4 * unusedQuads);
+		for (int i = 0; i < visibleRows; ++i) {
 			rows_[i].time += deltaTime;
 			float time = 2.f + rows_[i].time;
 			rows_[i].y -= deltaTime * (time * time + time + 2.f);
@@ -287,7 +294,7 @@ namespace app::graphic {
 				rows_[i].y = 0.f;
 				rows_[i].time = 0.f;
 			}
-			for (int j = 0; j < player_->getColumns(); ++j) {
+			for (int j = 0; j < columns; ++j) {
 				float x = squareSize_ * j + cursorPos.x;
 				float y = height_ - squareSize_ * (i + 1) + cursorPos.y - rows_[i].y * squareSize_;
 
@@ -296,13 +303,12 @@ namespace app::graphic {
 					&& blockType != tetris::BlockType::Wall) {
 
 					auto texture = getSprite(blockType);
-					
-					
-					drawList->PrimReserve(6, 4);
 					addImageQuad(texture, {x, y}, glm::vec2{squareSize_, squareSize_});
+					--unusedQuads;
 				}
 			}
 		}
+		drawList->PrimUnreserve(6 * unusedQuads, 4 * unusedQuads);
 		drawList->PopTexture();
 	}
 

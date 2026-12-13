@@ -129,6 +129,7 @@ namespace app::game {
 		std::unique_ptr<TetrisBoardMoveController> moveController_;
 		mw::signals::ScopedConnections connections_;
 		tetris::TetrisBoard tetrisBoard_;
+		mutable std::optional<tetris::Block> ghostBlock_;
 		int clearedRows_ = 0;
 		std::vector<tetris::BlockType> externalRows_;
 		PlayerData playerData_;

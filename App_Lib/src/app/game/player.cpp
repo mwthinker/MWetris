@@ -310,6 +310,7 @@ namespace app::game {
 		};
 		playerBoardUpdate(updateRestart);
 		tetrisBoard_.restart(current, next);
+		ghostBlock_.reset();
 	}
 
 	void Player::resetInput() {
@@ -346,7 +347,10 @@ namespace app::game {
 	}
 
 	tetris::Block Player::getBlockDown() const {
-		return tetrisBoard_.getBlockDown();
+		if (!ghostBlock_) {
+			ghostBlock_ = tetrisBoard_.getBlockDown();
+		}
+		return *ghostBlock_;
 	}
 
 	tetris::Block Player::getBlock() const {
@@ -402,9 +406,13 @@ namespace app::game {
 	}
 
 	void Player::invokePlayerBoardEvent(const PlayerBoardEvent& playerBoardEvent) {
+		const auto* boardEvent = std::get_if<TetrisBoardEvent>(&playerBoardEvent);
+		if (boardEvent) {
+			ghostBlock_.reset();
+		}
 		playerBoardUpdate(playerBoardEvent);
-		if (auto value = std::get_if<TetrisBoardEvent>(&playerBoardEvent)) {
-			handleBoardEvent(value->event, value->value);
+		if (boardEvent) {
+			handleBoardEvent(boardEvent->event, boardEvent->value);
 		}
 	}
 
@@ -427,6 +435,7 @@ namespace app::game {
 		if (boardEvent == tetris::BoardEvent::BlockLocked) {
 			clearedRows_ += value;
 			tetrisBoard_.addExternalRows(externalRows_);
+			ghostBlock_.reset();
 			externalRows_.clear();
 		}
 	}
