@@ -23,10 +23,11 @@ namespace app::ui::scene {
 
 		ImGui::SetCursorPos({left, top});
 		ImGui::BeginGroup();
-		ImGui::PushFont(app::Configuration::getInstance().getImGuiSemiBoldFont(), 0.f);
-		ImGui::TextUnformatted("Choose how to play");
+		constexpr auto title = "MWetris";
+		ImGui::PushFont(app::Configuration::getInstance().getImGuiSemiBoldFont(), 48.f * scale);
+		ImGui::SetCursorPosX(left + (contentWidth - ImGui::CalcTextSize(title).x) / 2.f);
+		ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive), "%s", title);
 		ImGui::PopFont();
-		ImGui::SecondaryText("Continue on your own or start a game with others.");
 		ImGui::Spacing();
 
 		const char* singlePlayerLabel = game::hasSavedGame() ? "Resume Single Player   F1" : "Start Single Player   F1";
