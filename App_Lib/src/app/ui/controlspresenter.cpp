@@ -273,6 +273,8 @@ namespace app::ui {
 		ImGui::TextUnformatted(dialogTitle(dialog.action));
 		ImGui::PopFont();
 		ImGui::Separator();
+		const ImVec2 buttonSize{90.f * ImGui::GetUiScale(), 0.f};
+		const float actionWidth = 2.f * buttonSize.x + ImGui::GetStyle().ItemSpacing.x;
 		ImGui::BeginModalBody("Profile content");
 
 		if (deleteDialog) {
@@ -290,13 +292,12 @@ namespace app::ui {
 				ImGui::TextColored(theme::ErrorText, "%s", dialog.error.c_str());
 			}
 			ImGui::EndModalBody();
-			const float actionWidth = 180.f + ImGui::GetStyle().ItemSpacing.x;
 			ImGui::AlignNextItemRight(actionWidth);
-			if (ImGui::MediumButton("Cancel", {90.f, 0.f}) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+			if (ImGui::MediumButton("Cancel", buttonSize) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
 				closeProfileDialog();
 			}
 			ImGui::SameLine();
-			if (ImGui::AbortButton("Delete", {90.f, 0.f})) {
+			if (ImGui::AbortButton("Delete", buttonSize)) {
 				auto result = controlProfiles_->deleteProfile(dialog.profileId);
 				if (result) {
 					closeProfileDialog();
@@ -352,13 +353,12 @@ namespace app::ui {
 
 		const char* confirmationLabel = duplicate ? "Create" : "Save";
 		ImGui::EndModalBody();
-		const float actionWidth = 180.f + ImGui::GetStyle().ItemSpacing.x;
 		ImGui::AlignNextItemRight(actionWidth);
-		if (ImGui::MediumButton("Cancel", {90.f, 0.f}) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+		if (ImGui::MediumButton("Cancel", buttonSize) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
 			closeProfileDialog();
 		}
 		ImGui::SameLine();
-		if (ImGui::ConfirmationButton(confirmationLabel, {90.f, 0.f}) || submitted) {
+		if (ImGui::ConfirmationButton(confirmationLabel, buttonSize) || submitted) {
 			if (duplicate) {
 				auto result = controlProfiles_->duplicateProfile(
 					dialog.deviceGuid,
