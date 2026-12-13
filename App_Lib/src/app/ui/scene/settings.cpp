@@ -30,21 +30,10 @@ namespace app::ui::scene {
 			return reset;
 		}
 
-		template<typename T>
-		void drawDefaultReset(const char* id, T& value, const T& defaultValue) {
-			if (value == defaultValue) {
-				return;
-			}
-			ImGui::SameLine();
-			if (drawResetButton(id)) {
-				value = defaultValue;
-			}
-		}
-
 		void settingsTable(const char* id, std::invocable auto&& content) {
 			const float scale = ImGui::GetUiScale();
 			if (ImGui::BeginTable(id, 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings | ImGuiTableFlags_PadOuterX)) {
-				ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, 210.f * scale);
+				ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, 165.f * scale);
 				ImGui::TableSetupColumn("Control", ImGuiTableColumnFlags_WidthStretch);
 				ImGui::TableSetupColumn("Reset", ImGuiTableColumnFlags_WidthFixed, 36.f * scale);
 				content();
@@ -69,6 +58,17 @@ namespace app::ui::scene {
 			}
 		}
 
+		template<typename T, typename A, typename B>
+		void pairedRow(const char* label, T& settings, const T* defaults, A T::*first, B T::*second, std::invocable<A&, B&> auto&& control) {
+			std::pair values{settings.*first, settings.*second};
+			const std::pair baseline = defaults ? std::pair{defaults->*first, defaults->*second} : values;
+			settingRow(label, values, defaults ? &baseline : nullptr, [&]() {
+				control(values.first, values.second);
+			});
+			settings.*first = values.first;
+			settings.*second = values.second;
+		}
+
 		bool colorEdit(const char* label, sdl::Color& color) {
 			ImVec4 value = color;
 			bool changed = ImGui::ColorEdit4(label, &value.x, ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_NoInputs);
@@ -83,22 +83,12 @@ namespace app::ui::scene {
 			ImGui::SecondaryText("(restart required)");
 		}
 
-		void inputPath(const char* label, std::string& value, const std::string* defaultValue) {
-			ImGui::InputText(label, &value);
-			if (defaultValue) {
-				drawDefaultReset(label, value, *defaultValue);
-			}
-			restartOnlyLabel();
-		}
-
-		bool aiCombo(const char* label, std::string& selected, const std::vector<Configuration::AiDefinition>& definitions, const std::string* defaultValue) {
-			bool changed = false;
+		void aiCombo(const char* label, std::string& selected, const std::vector<Configuration::AiDefinition>& definitions) {
 			ImGui::ComboScoped(label, selected.c_str(), [&]() {
 				auto drawOption = [&](const std::string& name) {
 					bool isSelected = selected == name;
 					if (ImGui::Selectable(name.c_str(), isSelected)) {
 						selected = name;
-						changed = true;
 					}
 					if (isSelected) {
 						ImGui::SetItemDefaultFocus();
@@ -108,10 +98,6 @@ namespace app::ui::scene {
 					drawOption(definition.name);
 				}
 			});
-			if (defaultValue) {
-				drawDefaultReset(label, selected, *defaultValue);
-			}
-			return changed;
 		}
 
 	}
@@ -123,7 +109,7 @@ namespace app::ui::scene {
 	}
 
 	void Settings::switchedTo(const SceneData&) {
-		showAdvanced_ = false;
+		page_ = Page::General;
 		defaults_.reset();
 		defaultsError_.clear();
 		error_.clear();
@@ -168,17 +154,16 @@ namespace app::ui::scene {
 	}
 
 	void Settings::drawAiSelectors() {
-		if (ImGui::SemiBoldCollapsingHeader("AI players", ImGuiTreeNodeFlags_DefaultOpen)) {
-			const auto* defaults = defaults_ ? &*defaults_ : nullptr;
-			settingsTable("AI player settings", [&]() {
-				for (int index = 0; index < std::ssize(draft_.activeAiNames); ++index) {
-					auto label = "AI " + std::to_string(index + 1);
-					settingRow(label.c_str(), draft_.activeAiNames[index], defaults ? &defaults->activeAiNames[index] : nullptr, [&]() {
-						aiCombo("##Value", draft_.activeAiNames[index], draft_.ais, nullptr);
-					});
-				}
-			});
-		}
+		ImGui::SeparatorText("AI players");
+		const auto* defaults = defaults_ ? &*defaults_ : nullptr;
+		settingsTable("AI player settings", [&]() {
+			for (int index = 0; index < std::ssize(draft_.activeAiNames); ++index) {
+				auto label = "AI " + std::to_string(index + 1);
+				settingRow(label.c_str(), draft_.activeAiNames[index], defaults ? &defaults->activeAiNames[index] : nullptr, [&]() {
+					aiCombo("##Value", draft_.activeAiNames[index], draft_.ais);
+				});
+			}
+		});
 	}
 
 	void Settings::drawColorSchemeSelector() {
@@ -187,7 +172,11 @@ namespace app::ui::scene {
 		const char* preview = selected == schemes.end() ? "Custom" : selected->name.data();
 
 		settingsTable("Color scheme setting", [&]() {
-			settingRow("Color scheme", draft_.board.colorScheme, static_cast<const std::string*>(nullptr), [&]() {
+			auto baseline = defaults_ ? defaults_->board : draft_.board;
+			baseline.borderSize = draft_.board.borderSize;
+			baseline.showDownBlock = draft_.board.showDownBlock;
+			baseline.effects = draft_.board.effects;
+			settingRow("Color scheme", draft_.board, defaults_ ? &baseline : nullptr, [&]() {
 				ImGui::ComboScoped("##Value", preview, [&]() {
 					for (const auto& scheme : schemes) {
 						bool isSelected = draft_.board.colorScheme == scheme.id;
@@ -202,78 +191,58 @@ namespace app::ui::scene {
 			});
 		});
 		ImGui::SecondaryText("Individual color changes create a Custom scheme.");
-		ImGui::Separator();
 	}
 
-	void Settings::drawBasicSettings() {
+	void Settings::drawAppearanceSettings() {
 		const auto* defaults = defaults_ ? &*defaults_ : nullptr;
+		ImGui::SeparatorText("Board");
 		drawColorSchemeSelector();
-		drawAudioSettings();
-		if (ImGui::SemiBoldCollapsingHeader("General / Display", ImGuiTreeNodeFlags_DefaultOpen)) {
-			settingsTable("General display settings", [&]() {
-				settingRow("UI scale", draft_.window.uiScale, defaults ? &defaults->window.uiScale : nullptr, [&]() {
-					ImGui::SliderFloat("##Value", &draft_.window.uiScale, 0.5f, 2.f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
-				});
-				settingRow("Pause on focus loss", draft_.window.pauseOnLostFocus, defaults ? &defaults->window.pauseOnLostFocus : nullptr, [&]() {
-					ImGui::Checkbox("##Value", &draft_.window.pauseOnLostFocus);
-				});
-				settingRow("Limit FPS", draft_.window.limitFps, defaults ? &defaults->window.limitFps : nullptr, [&]() {
-					ImGui::Checkbox("##Value", &draft_.window.limitFps);
-				});
-				settingRow("Show ghost block", draft_.board.showDownBlock, defaults ? &defaults->board.showDownBlock : nullptr, [&]() {
-					ImGui::Checkbox("##Value", &draft_.board.showDownBlock);
-				});
-				if (draft_.board.showDownBlock) {
-					settingRow("Ghost block color", draft_.board.downBlockColor, defaults ? &defaults->board.downBlockColor : nullptr, [&]() {
-						colorEdit("##Value", draft_.board.downBlockColor);
-					});
-					draft_.board.colorScheme = Configuration::detectColorScheme(draft_.board);
+		using Board = Configuration::BoardSettings;
+		settingsTable("Board settings", [&]() {
+			settingRow("Border size", draft_.board.borderSize, defaults ? &defaults->board.borderSize : nullptr, [&]() {
+				ImGui::SliderFloat("##Value", &draft_.board.borderSize, 0.f, 20.f, "%.1f px", ImGuiSliderFlags_AlwaysClamp);
+			});
+			pairedRow("Ghost block", draft_.board, defaults ? &defaults->board : nullptr, &Board::showDownBlock, &Board::downBlockColor, [](bool& enabled, sdl::Color& color) {
+				ImGui::Checkbox("Enabled", &enabled);
+				if (enabled) {
+					ImGui::SameLine();
+					colorEdit("Color", color);
 				}
 			});
-		}
-		if (ImGui::SemiBoldCollapsingHeader("Board effects", ImGuiTreeNodeFlags_DefaultOpen)) {
-			settingsTable("Board effects settings", [&]() {
-				auto& effects = draft_.board.effects;
-				const auto* defaultEffects = defaults ? &defaults->board.effects : nullptr;
-				settingRow("Hard drop trails", effects.hardDropTrails, defaultEffects ? &defaultEffects->hardDropTrails : nullptr, [&]() {
-					ImGui::Checkbox("##Value", &effects.hardDropTrails);
+		});
+		ImGui::SeparatorText("Effects");
+		settingsTable("Board effects settings", [&]() {
+			auto effect = [&](const char* label, bool BoardEffectsSettings::*member) {
+				auto& value = draft_.board.effects.*member;
+				settingRow(label, value, defaults ? &(defaults->board.effects.*member) : nullptr, [&]() {
+					ImGui::Checkbox("##Value", &value);
 				});
-				settingRow("Line clear flashes", effects.lineClearFlashes, defaultEffects ? &defaultEffects->lineClearFlashes : nullptr, [&]() {
-					ImGui::Checkbox("##Value", &effects.lineClearFlashes);
-				});
-				settingRow("Line clear particles", effects.lineClearParticles, defaultEffects ? &defaultEffects->lineClearParticles : nullptr, [&]() {
-					ImGui::Checkbox("##Value", &effects.lineClearParticles);
-				});
-			});
-		}
-		drawAiSelectors();
-		if (ImGui::SemiBoldCollapsingHeader("Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
-			controlsPresenter_->drawMenu();
-			ImGui::SecondaryText("Control profile changes are saved immediately.");
-		}
+			};
+			effect("Hard drop trails", &BoardEffectsSettings::hardDropTrails);
+			effect("Line clear flashes", &BoardEffectsSettings::lineClearFlashes);
+			effect("Line clear particles", &BoardEffectsSettings::lineClearParticles);
+		});
+		drawColors();
+		draft_.board.colorScheme = Configuration::detectColorScheme(draft_.board);
 	}
 
 	void Settings::drawAudioSettings() {
-		if (!ImGui::SemiBoldCollapsingHeader("Audio", ImGuiTreeNodeFlags_DefaultOpen)) return;
-		const auto* defaults = defaults_ ? &*defaults_ : nullptr;
+		ImGui::SeparatorText("Audio");
+		using Audio = Configuration::AudioSettings;
 		settingsTable("Audio settings", [&]() {
-			settingRow("Master audio", draft_.audio.masterEnabled, defaults ? &defaults->audio.masterEnabled : nullptr, [&]() {
-				ImGui::Checkbox("##Value", &draft_.audio.masterEnabled);
-			});
-			settingRow("Music", draft_.audio.musicEnabled, defaults ? &defaults->audio.musicEnabled : nullptr, [&]() {
-				ImGui::Checkbox("##Value", &draft_.audio.musicEnabled);
-			});
-			settingRow("Effects", draft_.audio.effectsEnabled, defaults ? &defaults->audio.effectsEnabled : nullptr, [&]() {
-				ImGui::Checkbox("##Value", &draft_.audio.effectsEnabled);
-			});
-			auto volume = [&](const char* label, float& value, const float* defaultValue) {
-				settingRow(label, value, defaultValue, [&]() {
-					ImGui::SliderFloat("##Value", &value, 0.f, 1.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-				});
+			const auto* defaults = defaults_ ? &defaults_->audio : nullptr;
+			auto channel = [](bool& enabled, float& volume) {
+				ImGui::Checkbox("##Enabled", &enabled);
+				ImGui::SameLine();
+				ImGui::SetNextItemWidth(-FLT_MIN);
+				float percent = volume * 100.f;
+				if (ImGui::SliderFloat("##Volume", &percent, 0.f, 100.f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp)) {
+					volume = percent / 100.f;
+				}
 			};
-			volume("Master volume", draft_.audio.masterVolume, defaults ? &defaults->audio.masterVolume : nullptr);
-			volume("Music volume", draft_.audio.musicVolume, defaults ? &defaults->audio.musicVolume : nullptr);
-			volume("Effects volume", draft_.audio.effectsVolume, defaults ? &defaults->audio.effectsVolume : nullptr);
+			pairedRow("Master", draft_.audio, defaults, &Audio::masterEnabled, &Audio::masterVolume, channel);
+			pairedRow("Music", draft_.audio, defaults, &Audio::musicEnabled, &Audio::musicVolume, channel);
+			pairedRow("Effects", draft_.audio, defaults, &Audio::effectsEnabled, &Audio::effectsVolume, channel);
 		});
 		if (audioEngine_) {
 			ImGui::SecondaryText("%s", audioEngine_->getStatus().data());
@@ -409,41 +378,73 @@ namespace app::ui::scene {
 		}
 	}
 
-	void Settings::drawAdvancedSettings() {
-		const auto* defaults = defaults_ ? &*defaults_ : nullptr;
-		if (ImGui::SemiBoldCollapsingHeader("Window", ImGuiTreeNodeFlags_DefaultOpen)) {
-			settingsTable("Window settings", [&]() {
-				auto inputInt = [&](const char* label, int& value, const int* defaultValue) {
-					settingRow(label, value, defaultValue, [&]() { ImGui::InputInt("##Value", &value); });
-				};
-				inputInt("Width", draft_.window.width, defaults ? &defaults->window.width : nullptr);
-				inputInt("Height", draft_.window.height, defaults ? &defaults->window.height : nullptr);
-				inputInt("Minimum width", draft_.window.minWidth, defaults ? &defaults->window.minWidth : nullptr);
-				inputInt("Minimum height", draft_.window.minHeight, defaults ? &defaults->window.minHeight : nullptr);
-				auto checkbox = [&](const char* label, bool& value, const bool* defaultValue) {
-					settingRow(label, value, defaultValue, [&]() { ImGui::Checkbox("##Value", &value); });
-				};
-				checkbox("Resizable", draft_.window.resizable, defaults ? &defaults->window.resizable : nullptr);
-				checkbox("Window border", draft_.window.bordered, defaults ? &defaults->window.bordered : nullptr);
-				checkbox("Start maximized", draft_.window.maximized, defaults ? &defaults->window.maximized : nullptr);
-				checkbox("Fullscreen on double-click", draft_.window.fullscreenOnDoubleClick, defaults ? &defaults->window.fullscreenOnDoubleClick : nullptr);
-				checkbox("Drag window", draft_.window.moveWindowByHoldingDownMouse, defaults ? &defaults->window.moveWindowByHoldingDownMouse : nullptr);
-			});
-			draft_.window.width = std::clamp(draft_.window.width, 320, 7680);
-			draft_.window.height = std::clamp(draft_.window.height, 320, 4320);
-			draft_.window.minWidth = std::clamp(draft_.window.minWidth, 200, 7680);
-			draft_.window.minHeight = std::clamp(draft_.window.minHeight, 200, 4320);
+	void Settings::drawGeneralSettings() {
+		using Window = Configuration::WindowSettings;
+		auto& window = draft_.window;
+		const auto* defaults = defaults_ ? &defaults_->window : nullptr;
+		ImGui::SeparatorText("Window");
+		settingsTable("Dimensions", [&]() {
+			auto dimensions = [](int& width, int& height) {
+				const float fieldWidth = std::min(110.f * ImGui::GetUiScale(),
+					(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("xpx").x - 3.f * ImGui::GetStyle().ItemSpacing.x) / 2.f);
+				ImGui::SetNextItemWidth(fieldWidth);
+				ImGui::InputInt("##Width", &width, 0);
+				ImGui::SameLine();
+				ImGui::TextUnformatted("x");
+				ImGui::SameLine();
+				ImGui::SetNextItemWidth(fieldWidth);
+				ImGui::InputInt("##Height", &height, 0);
+				ImGui::SameLine();
+				ImGui::TextUnformatted("px");
+			};
+			pairedRow("Window size", window, defaults, &Window::width, &Window::height, dimensions);
+			pairedRow("Minimum size", window, defaults, &Window::minWidth, &Window::minHeight, dimensions);
+		});
+		window.width = std::clamp(window.width, 320, 7680);
+		window.height = std::clamp(window.height, 320, 4320);
+		window.minWidth = std::clamp(window.minWidth, 200, 7680);
+		window.minHeight = std::clamp(window.minHeight, 200, 4320);
+
+		const int columns = ImGui::GetContentRegionAvail().x >= 510.f * ImGui::GetUiScale() ? 2 : 1;
+		if (ImGui::BeginTable("Window behavior", columns, ImGuiTableFlags_SizingStretchSame)) {
+			auto option = [&](const char* label, bool Window::*member) {
+				ImGui::TableNextColumn();
+				ImGui::Checkbox(label, &(window.*member));
+				if (defaults && window.*member != defaults->*member) {
+					ImGui::SameLine();
+					if (drawResetButton(label)) {
+						window.*member = defaults->*member;
+					}
+				}
+			};
+			option("Resizable", &Window::resizable);
+			option("Window border", &Window::bordered);
+			option("Start maximized", &Window::maximized);
+			option("Drag window", &Window::moveWindowByHoldingDownMouse);
+			option("Fullscreen on double-click", &Window::fullscreenOnDoubleClick);
+			option("Pause on focus loss", &Window::pauseOnLostFocus);
+			ImGui::EndTable();
 		}
 
-		if (ImGui::SemiBoldCollapsingHeader("Graphics / Board")) {
+		ImGui::SeparatorText("Rendering");
+		settingsTable("Rendering settings", [&]() {
+			settingRow("UI scale", window.uiScale, defaults ? &defaults->uiScale : nullptr, [&]() {
+				ImGui::SliderFloat("##Value", &window.uiScale, 0.5f, 2.f, "%.2fx", ImGuiSliderFlags_AlwaysClamp);
+			});
+			settingRow("VSync", window.vsync, defaults ? &defaults->vsync : nullptr, [&]() {
+				ImGui::Checkbox("##Value", &window.vsync);
+				restartOnlyLabel();
+			});
+			settingRow("Limit FPS", window.limitFps, defaults ? &defaults->limitFps : nullptr, [&]() {
+				ImGui::Checkbox("##Value", &window.limitFps);
+			});
+		});
+	}
+
+	void Settings::drawColors() {
+		const auto* defaults = defaults_ ? &*defaults_ : nullptr;
+		if (ImGui::SemiBoldCollapsingHeader("Board colors")) {
 			settingsTable("Graphics board settings", [&]() {
-				settingRow("VSync", draft_.window.vsync, defaults ? &defaults->window.vsync : nullptr, [&]() {
-					ImGui::Checkbox("##Value", &draft_.window.vsync);
-					restartOnlyLabel();
-				});
-				settingRow("Board border size", draft_.board.borderSize, defaults ? &defaults->board.borderSize : nullptr, [&]() {
-					ImGui::SliderFloat("##Value", &draft_.board.borderSize, 0.f, 20.f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-				});
 				auto color = [&](const char* label, sdl::Color& value, const sdl::Color* defaultValue) {
 					settingRow(label, value, defaultValue, [&]() { colorEdit("##Value", value); });
 				};
@@ -459,28 +460,9 @@ namespace app::ui::scene {
 				color("Next preview border", draft_.board.previewBorderColor, defaults ? &defaults->board.previewBorderColor : nullptr);
 				color("Player text", draft_.board.playerCardTextColor, defaults ? &defaults->board.playerCardTextColor : nullptr);
 			});
-			draft_.board.colorScheme = Configuration::detectColorScheme(draft_.board);
 		}
 
-		if (ImGui::SemiBoldCollapsingHeader("Network")) {
-			ImGui::SecondaryText("Changes require restart.");
-			settingsTable("Network settings", [&]() {
-				auto address = [&](const char* label, std::string& value, const std::string* defaultValue) {
-					settingRow(label, value, defaultValue, [&]() { ImGui::InputText("##Value", &value); });
-				};
-				auto port = [&](const char* label, int& value, const int* defaultValue) {
-					settingRow(label, value, defaultValue, [&]() { ImGui::InputInt("##Value", &value); });
-				};
-				address("Global server address", draft_.network.global.ip, defaults ? &defaults->network.global.ip : nullptr);
-				port("Global server port", draft_.network.global.port, defaults ? &defaults->network.global.port : nullptr);
-				address("Game server address", draft_.network.server.ip, defaults ? &defaults->network.server.ip : nullptr);
-				port("Game server port", draft_.network.server.port, defaults ? &defaults->network.server.port : nullptr);
-			});
-			draft_.network.global.port = std::clamp(draft_.network.global.port, 1, 65535);
-			draft_.network.server.port = std::clamp(draft_.network.server.port, 1, 65535);
-		}
-
-		if (ImGui::SemiBoldCollapsingHeader("Appearance")) {
+		if (ImGui::SemiBoldCollapsingHeader("Interface colors")) {
 			settingsTable("Appearance settings", [&]() {
 				auto color = [&](const char* label, sdl::Color& value, const sdl::Color* defaultValue) {
 					settingRow(label, value, defaultValue, [&]() { colorEdit("##Value", value); });
@@ -494,15 +476,40 @@ namespace app::ui::scene {
 			});
 		}
 
-		if (ImGui::SemiBoldCollapsingHeader("Assets / Theme")) {
-			const float scale = ImGui::GetUiScale();
+	}
+
+	void Settings::drawNetworkSettings() {
+		const auto* defaults = defaults_ ? &defaults_->network : nullptr;
+		ImGui::SeparatorText("Network");
+		settingsTable("Network settings", [&]() {
+			auto server = [](const char* label, Configuration::Endpoint& endpoint, const Configuration::Endpoint* baseline) {
+				settingRow(label, endpoint, baseline, [&]() {
+					const float portWidth = 80.f * ImGui::GetUiScale();
+					ImGui::SetNextItemWidth(-portWidth - ImGui::CalcTextSize(":").x - 2.f * ImGui::GetStyle().ItemSpacing.x);
+					ImGui::InputText("##Address", &endpoint.ip);
+					ImGui::SameLine();
+					ImGui::TextUnformatted(":");
+					ImGui::SameLine();
+					ImGui::SetNextItemWidth(portWidth);
+					ImGui::InputInt("##Port", &endpoint.port, 0);
+					endpoint.port = std::clamp(endpoint.port, 1, 65535);
+				});
+			};
+			server("Global server", draft_.network.global, defaults ? &defaults->global : nullptr);
+			server("Game server", draft_.network.server, defaults ? &defaults->server : nullptr);
+		});
+		ImGui::SecondaryText("Changes require restart.");
+	}
+
+	void Settings::drawAssetSettings() {
+		const auto* defaults = defaults_ ? &*defaults_ : nullptr;
+		auto path = [&](const char* label, std::string& value, const std::string* defaultValue) {
+			settingRow(label, value, defaultValue, [&]() { ImGui::InputText("##Value", &value); });
+		};
+		ImGui::SeparatorText("Assets");
+		if (ImGui::SemiBoldCollapsingHeader("Fonts and graphics", ImGuiTreeNodeFlags_DefaultOpen)) {
+			ImGui::SecondaryText("Changes require restart.");
 			settingsTable("Asset theme settings", [&]() {
-				auto path = [&](const char* label, std::string& value, const std::string* defaultValue) {
-					settingRow(label, value, defaultValue, [&]() {
-						ImGui::SetNextItemWidth(-130.f * scale);
-						inputPath("##Value", value, nullptr);
-					});
-				};
 				path("UI font", draft_.assets.windowFont, defaults ? &defaults->assets.windowFont : nullptr);
 				path("Board font", draft_.assets.boardFont, defaults ? &defaults->assets.boardFont : nullptr);
 				path("Window icon", draft_.assets.icon, defaults ? &defaults->assets.icon : nullptr);
@@ -512,31 +519,27 @@ namespace app::ui::scene {
 					path(labels[index], draft_.assets.blockSprites[index], defaults ? &defaults->assets.blockSprites[index] : nullptr);
 				}
 			});
-			if (ImGui::SemiBoldCollapsingHeader("Audio assets")) {
-				settingsTable("Audio asset settings", [&]() {
-					auto path = [&](const char* label, std::string& value, const std::string* defaultValue) {
-						settingRow(label, value, defaultValue, [&]() { ImGui::InputText("##Value", &value); });
-					};
-					path("Music", draft_.audioAssets.music, defaults ? &defaults->audioAssets.music : nullptr);
-					path("UI click", draft_.audioAssets.ui.click, defaults ? &defaults->audioAssets.ui.click : nullptr);
-					path("UI confirm", draft_.audioAssets.ui.confirm, defaults ? &defaults->audioAssets.ui.confirm : nullptr);
-					path("UI error", draft_.audioAssets.ui.error, defaults ? &defaults->audioAssets.ui.error : nullptr);
-					path("Move", draft_.audioAssets.game.move, defaults ? &defaults->audioAssets.game.move : nullptr);
-					path("Hard drop", draft_.audioAssets.game.hardDrop, defaults ? &defaults->audioAssets.game.hardDrop : nullptr);
-					path("Lock", draft_.audioAssets.game.lock, defaults ? &defaults->audioAssets.game.lock : nullptr);
-					path("Line clear", draft_.audioAssets.game.lineClear, defaults ? &defaults->audioAssets.game.lineClear : nullptr);
-					path("Tetris", draft_.audioAssets.game.lineClear4, defaults ? &defaults->audioAssets.game.lineClear4 : nullptr);
-					path("Level up", draft_.audioAssets.game.levelUp, defaults ? &defaults->audioAssets.game.levelUp : nullptr);
-					path("Garbage", draft_.audioAssets.game.garbage, defaults ? &defaults->audioAssets.game.garbage : nullptr);
-					path("Countdown", draft_.audioAssets.game.countdown, defaults ? &defaults->audioAssets.game.countdown : nullptr);
-					path("Go", draft_.audioAssets.game.go, defaults ? &defaults->audioAssets.game.go : nullptr);
-					path("Pause", draft_.audioAssets.game.pause, defaults ? &defaults->audioAssets.game.pause : nullptr);
-					path("Resume", draft_.audioAssets.game.resume, defaults ? &defaults->audioAssets.game.resume : nullptr);
-					path("Game over", draft_.audioAssets.game.gameOver, defaults ? &defaults->audioAssets.game.gameOver : nullptr);
-				});
-			}
 		}
-		drawCustomAis();
+		if (ImGui::SemiBoldCollapsingHeader("Audio assets")) {
+			settingsTable("Audio asset settings", [&]() {
+				path("Music", draft_.audioAssets.music, defaults ? &defaults->audioAssets.music : nullptr);
+				path("UI click", draft_.audioAssets.ui.click, defaults ? &defaults->audioAssets.ui.click : nullptr);
+				path("UI confirm", draft_.audioAssets.ui.confirm, defaults ? &defaults->audioAssets.ui.confirm : nullptr);
+				path("UI error", draft_.audioAssets.ui.error, defaults ? &defaults->audioAssets.ui.error : nullptr);
+				path("Move", draft_.audioAssets.game.move, defaults ? &defaults->audioAssets.game.move : nullptr);
+				path("Hard drop", draft_.audioAssets.game.hardDrop, defaults ? &defaults->audioAssets.game.hardDrop : nullptr);
+				path("Lock", draft_.audioAssets.game.lock, defaults ? &defaults->audioAssets.game.lock : nullptr);
+				path("Line clear", draft_.audioAssets.game.lineClear, defaults ? &defaults->audioAssets.game.lineClear : nullptr);
+				path("Tetris", draft_.audioAssets.game.lineClear4, defaults ? &defaults->audioAssets.game.lineClear4 : nullptr);
+				path("Level up", draft_.audioAssets.game.levelUp, defaults ? &defaults->audioAssets.game.levelUp : nullptr);
+				path("Garbage", draft_.audioAssets.game.garbage, defaults ? &defaults->audioAssets.game.garbage : nullptr);
+				path("Countdown", draft_.audioAssets.game.countdown, defaults ? &defaults->audioAssets.game.countdown : nullptr);
+				path("Go", draft_.audioAssets.game.go, defaults ? &defaults->audioAssets.game.go : nullptr);
+				path("Pause", draft_.audioAssets.game.pause, defaults ? &defaults->audioAssets.game.pause : nullptr);
+				path("Resume", draft_.audioAssets.game.resume, defaults ? &defaults->audioAssets.game.resume : nullptr);
+				path("Game over", draft_.audioAssets.game.gameOver, defaults ? &defaults->audioAssets.game.gameOver : nullptr);
+			});
+		}
 	}
 
 	void Settings::apply() {
@@ -565,13 +568,67 @@ namespace app::ui::scene {
 			return;
 		}
 
-		ImGui::Checkbox("Show advanced settings", &showAdvanced_);
 		ImGui::Separator();
+		const float scale = ImGui::GetUiScale();
+		constexpr std::array pages{"General", "Appearance", "Audio", "Controls", "AI players", "Network", "Assets"};
+		const bool sidebar = ImGui::GetContentRegionAvail().x >= 650.f * scale;
+		auto navigation = [&]() {
+			for (int index = 0; index < std::ssize(pages); ++index) {
+				const auto page = static_cast<Page>(index);
+				if (page == Page::Network) {
+					ImGui::Separator();
+				}
+				if (ImGui::Selectable(pages[index], page_ == page, sidebar ? ImGuiSelectableFlags_NoAutoClosePopups : ImGuiSelectableFlags_None)) {
+					page_ = page;
+				}
+				if (sidebar && page_ == page) {
+					const auto min = ImGui::GetItemRectMin();
+					const auto max = ImGui::GetItemRectMax();
+					ImGui::GetWindowDrawList()->AddRectFilled(min, {min.x + 3.f * scale, max.y}, ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
+				}
+			}
+		};
+		if (sidebar) {
+			ImGui::BeginChild("Settings navigation", {145.f * scale, -ImGui::ModalFooterHeight()}, true);
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8.f * scale, 14.f * scale});
+			ImGui::PushStyleColor(ImGuiCol_Header, ImGui::GetColorU32(ImGuiCol_SliderGrabActive, 0.3f));
+			navigation();
+			ImGui::PopStyleColor();
+			ImGui::PopStyleVar();
+			ImGui::EndChild();
+			ImGui::SameLine();
+		} else {
+			ImGui::SetNextItemWidth(-FLT_MIN);
+			ImGui::ComboScoped("##Page", pages[static_cast<int>(page_)], navigation);
+		}
 		auto draftBeforeRendering = draft_;
+		ImGui::PushID(static_cast<int>(page_));
 		ImGui::BeginModalBody("SettingsContent", true);
-		drawBasicSettings();
-		if (showAdvanced_) {
-			drawAdvancedSettings();
+		switch (page_) {
+		case Page::General:
+			drawGeneralSettings();
+			break;
+		case Page::Appearance:
+			drawAppearanceSettings();
+			break;
+		case Page::Audio:
+			drawAudioSettings();
+			break;
+		case Page::Controls:
+			ImGui::SeparatorText("Controls");
+			controlsPresenter_->drawMenu();
+			ImGui::SecondaryText("Control profile changes are saved immediately.");
+			break;
+		case Page::AiPlayers:
+			drawAiSelectors();
+			drawCustomAis();
+			break;
+		case Page::Network:
+			drawNetworkSettings();
+			break;
+		case Page::Assets:
+			drawAssetSettings();
+			break;
 		}
 		if (draft_ != draftBeforeRendering) {
 			error_.clear();
@@ -589,7 +646,6 @@ namespace app::ui::scene {
 			ImGui::TextUnformatted("Saved. Restart required for:");
 			ImGui::SameLine();
 			ImGui::BeginDisabled(dirty || !requestRestart_);
-			const float scale = ImGui::GetUiScale();
 			if (ImGui::MediumButton("Restart now", {120.f * scale, 30.f * scale})) {
 				requestRestart_();
 			}
@@ -599,12 +655,10 @@ namespace app::ui::scene {
 			}
 		}
 		ImGui::EndModalBody();
+		ImGui::PopID();
 
-		const float scale = ImGui::GetUiScale();
 		const float restoreButtonWidth = 140.f * scale;
 		const float applyButtonWidth = 100.f * scale;
-		const float actionWidth = restoreButtonWidth + applyButtonWidth + ImGui::GetStyle().ItemSpacing.x;
-		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - actionWidth));
 		ImGui::BeginDisabled(!defaults_);
 		if (ImGui::MediumButton("Restore Defaults", {restoreButtonWidth, 0.f})) {
 			draft_ = *defaults_;
@@ -616,6 +670,12 @@ namespace app::ui::scene {
 			ImGui::PushFont(Configuration::getInstance().getImGuiRegularSmallFont(), 0.f);
 			ImGui::SetTooltip("Defaults unavailable: %s", defaultsError_.c_str());
 			ImGui::PopFont();
+		}
+		ImGui::SameLine();
+		const float actionWidth = 2.f * applyButtonWidth + ImGui::GetStyle().ItemSpacing.x;
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - actionWidth));
+		if (ImGui::MediumButton("Cancel", {applyButtonWidth, 0.f})) {
+			close();
 		}
 		ImGui::SameLine();
 		ImGui::BeginDisabled(!dirty || !validation);

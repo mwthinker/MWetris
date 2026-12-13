@@ -37,9 +37,13 @@ namespace app::ui::scene {
 	private:
 		void switchedTo(const SceneData& data) override;
 		void switchedFrom() override;
-		void drawBasicSettings();
+		enum class Page { General, Appearance, Audio, Controls, AiPlayers, Network, Assets };
+		void drawGeneralSettings();
+		void drawAppearanceSettings();
+		void drawColors();
 		void drawAudioSettings();
-		void drawAdvancedSettings();
+		void drawNetworkSettings();
+		void drawAssetSettings();
 		void drawColorSchemeSelector();
 		void drawAiSelectors();
 		void drawCustomAis();
@@ -56,7 +60,7 @@ namespace app::ui::scene {
 		std::string defaultsError_;
 		std::string error_;
 		std::vector<std::string> restartReasons_;
-		bool showAdvanced_ = false;
+		Page page_ = Page::General;
 		bool loaded_ = false;
 	};
 
